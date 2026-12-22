@@ -1,0 +1,3788 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>扭蛋机 · 0001-9999 不重复号码 3D 物理版</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap');
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Noto Sans SC', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 15% 18%, rgba(255, 165, 195, 0.28), transparent 36%),
+        radial-gradient(circle at 86% 14%, rgba(255, 224, 170, 0.24), transparent 34%),
+        radial-gradient(circle at 72% 84%, rgba(165, 200, 255, 0.16), transparent 38%),
+        linear-gradient(160deg, #2b2228 0%, #1d161b 55%, #161116 100%);
+      color: #f8f1f3;
+      overflow-x: hidden;
+    }
+
+    .viewport-card {
+      position: relative;
+      background: linear-gradient(145deg, #f7bccb 0%, #eca0b4 50%, #df8ca2 100%);
+      border-radius: 22px;
+      padding: 10px 10px 12px;
+      box-shadow:
+        0 26px 56px rgba(0, 0, 0, 0.6),
+        inset 0 2px 3px rgba(255, 255, 255, 0.65),
+        inset 0 -3px 6px rgba(130, 60, 80, 0.35);
+      border: 2px solid rgba(255, 232, 238, 0.55);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 415px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: linear-gradient(180deg, #2d2329 0%, #20181d 100%);
+      box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.55);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      cursor: grab;
+      touch-action: none;
+    }
+    .canvas-wrap:active { cursor: grabbing; }
+    .canvas-wrap canvas { display: block; width: 100% !important; height: 100% !important; }
+
+    .cam-btn {
+      padding: 5px 9px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.28);
+      color: #4f2030;
+      border: 1px solid rgba(255, 255, 255, 0.52);
+      transition: all 0.14s ease;
+      cursor: pointer;
+    }
+    .cam-btn:hover { background: rgba(255, 255, 255, 0.5); }
+    .cam-btn.active {
+      background: #fff8fa;
+      color: #a62a53;
+      box-shadow: 0 2px 8px rgba(135, 35, 70, 0.25);
+    }
+
+    .control-deck {
+      margin-top: 10px;
+      background: linear-gradient(180deg, #fcf6f4 0%, #ebe0dd 48%, #d7cac7 100%);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow:
+        0 6px 16px rgba(0, 0, 0, 0.26),
+        inset 0 2px 3px rgba(255, 255, 255, 0.92),
+        inset 0 -3px 6px rgba(105, 85, 90, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+    }
+
+    .joy-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 38px);
+      grid-template-rows: repeat(3, 38px);
+      gap: 4px;
+      align-items: center;
+      justify-items: center;
+    }
+    .dir-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #ffffff 0%, #ebdfe2 100%);
+      border: 1px solid #d4bec5;
+      color: #70394a;
+      box-shadow: 0 3px 0 #c6aeb6, 0 4px 8px rgba(0, 0, 0, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 900;
+      transition: transform 0.06s, box-shadow 0.06s, background 0.08s;
+      cursor: pointer;
+    }
+    .dir-btn:active, .dir-btn.active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #c6aeb6;
+      background: #ffd9e5;
+      color: #a11e4a;
+    }
+    .dir-diag { font-size: 12px; opacity: 0.88; }
+
+    .joystick-socket {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #4e494b, #1d191b 78%);
+      box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.25), 0 4px 8px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      cursor: grab;
+      z-index: 4;
+    }
+    .joystick-socket:active { cursor: grabbing; }
+    .joystick-ball {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 26%, #ff8594 0%, #e1243b 42%, #850d1e 100%);
+      box-shadow:
+        0 5px 10px rgba(0, 0, 0, 0.52),
+        inset -2px -3px 6px rgba(70, 5, 15, 0.58),
+        inset 2px 2px 5px rgba(255, 215, 220, 0.65);
+      pointer-events: none;
+      transition: transform 0.06s ease-out;
+    }
+
+    .grab-btn {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 28%, #fffdf9 0%, #ffe6f0 32%, #f48fb1 78%, #c9577f 100%);
+      border: 4px solid #ffffff;
+      box-shadow:
+        0 7px 0 #b85374,
+        0 12px 22px rgba(190, 70, 110, 0.48),
+        0 0 18px rgba(255, 190, 215, 0.8),
+        inset 0 3px 8px rgba(255, 255, 255, 0.9);
+      color: #8b2048;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      cursor: pointer;
+    }
+    .grab-btn:hover:not(:disabled) { filter: brightness(1.04); }
+    .grab-btn:active:not(:disabled) {
+      transform: translateY(5px);
+      box-shadow: 0 2px 0 #b85374, 0 5px 10px rgba(190, 70, 110, 0.45), 0 0 22px rgba(255, 160, 195, 0.95);
+    }
+    .grab-btn:disabled { opacity: 0.62; cursor: not-allowed; filter: grayscale(0.25); }
+
+    .led-display {
+      background: #1a1114;
+      color: #ff4c65;
+      font-family: 'Courier New', monospace;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 2px solid #594a4f;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.9), 0 0 8px rgba(255, 76, 101, 0.25);
+      text-shadow: 0 0 8px rgba(255, 76, 101, 0.85);
+    }
+
+    .shelf-panel {
+      background: rgba(255, 245, 248, 0.09);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 210, 224, 0.22);
+      border-radius: 18px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    .toy-card {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 215, 228, 0.22);
+      border-radius: 14px;
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+      cursor: pointer;
+    }
+    .toy-card:hover {
+      transform: translateY(-3px);
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 190, 212, 0.55);
+    }
+
+    input[type="range"].zoom-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(90, 35, 55, 0.28);
+      outline: none;
+      width: 78px;
+    }
+    input[type="range"].zoom-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff9fb;
+      border: 2px solid #c94e78;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.28);
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.75) translateY(18px); }
+      70% { opacity: 1; transform: scale(1.04) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .pop-in { animation: popIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes toastFade {
+      0% { opacity: 0; transform: translate(-50%, 8px); }
+      12% { opacity: 1; transform: translate(-50%, 0); }
+      85% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -6px); }
+    }
+    .toast-anim { animation: toastFade 2.2s ease forwards; }
+
+    @media (max-width: 640px) {
+      .canvas-wrap { height: 345px; }
+    }
+  
+    @keyframes gachaTopPop {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      35% { transform: translateY(-6px) rotate(-6deg); opacity: 1; }
+      100% { transform: translateY(-48px) rotate(-22deg) scale(0.92); opacity: 0.25; }
+    }
+    @keyframes gachaBotPop {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      35% { transform: translateY(4px) rotate(4deg); opacity: 1; }
+      100% { transform: translateY(42px) rotate(14deg) scale(0.94); opacity: 0.28; }
+    }
+    @keyframes gachaCardRise {
+      0% { transform: scale(0.42) translateY(14px); opacity: 0; }
+      55% { transform: scale(1.04) translateY(-4px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .gacha-top-open { animation: gachaTopPop 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .gacha-bot-open { animation: gachaBotPop 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .gacha-card-rise { animation: gachaCardRise 0.68s 0.16s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    .num-pill {
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    .history-scroll::-webkit-scrollbar { width: 5px; }
+    .history-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 999px; }
+    .history-scroll::-webkit-scrollbar-thumb { background: rgba(244,114,182,0.45); border-radius: 999px; }
+    .history-scroll::-webkit-scrollbar-thumb:hover { background: rgba(244,114,182,0.7); }
+  </style>
+</head>
+<body class="min-h-screen py-3 px-3 sm:px-5 flex flex-col items-center">
+
+  <!-- Top Utility Header -->
+  <header class="w-full max-w-6xl flex flex-wrap items-center justify-between gap-2 mb-3">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-violet-400/25 border border-violet-200/40 flex items-center justify-center text-lg shadow-inner">🔮</div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-pink-50 leading-tight">扭蛋机 · 0001-9999 真 3D 物理版</h1>
+        <p class="text-[11px] sm:text-xs text-pink-200/75">纯扭蛋模式 · 0001~9999 唯一不重复号码 · 补货绝不重号 · 支持全部重启</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="inline-flex rounded-xl bg-white/10 p-0.5 border border-pink-200/20 text-xs">
+        <button id="modeArcade" type="button" class="px-2.5 py-1 rounded-lg font-semibold bg-amber-500/90 text-white transition cursor-pointer">街机真实</button>
+        <button id="modeRelax" type="button" class="px-2.5 py-1 rounded-lg font-semibold text-pink-100/80 hover:text-white transition cursor-pointer">轻松模式</button>
+      </div>
+            <div id="machineStyleBar" class="inline-flex rounded-xl bg-white/10 p-0.5 border border-pink-200/20 text-xs" role="group" aria-label="机器款式">
+        <button id="stylePink" type="button" data-style="pink" class="style-btn px-2 py-1 rounded-lg font-semibold bg-pink-500/90 text-white transition cursor-pointer">🌸 甜心粉</button>
+        <button id="styleCyber" type="button" data-style="cyber" class="style-btn px-2 py-1 rounded-lg font-semibold text-pink-100/80 hover:text-white transition cursor-pointer">🌃 赛博夜</button>
+        <button id="styleMatcha" type="button" data-style="matcha" class="style-btn px-2 py-1 rounded-lg font-semibold text-pink-100/80 hover:text-white transition cursor-pointer">🍵 奶油木</button>
+        <button id="styleGold" type="button" data-style="gold" class="style-btn px-2 py-1 rounded-lg font-semibold text-pink-100/80 hover:text-white transition cursor-pointer">👑 曜石金</button>
+      </div>
+      <button id="btnRestockGacha" type="button" class="px-3 py-1.5 rounded-xl bg-violet-400/25 hover:bg-violet-400/40 border border-violet-200/35 text-xs font-semibold text-violet-100 transition cursor-pointer">🔮 补货扭蛋</button>
+      <button id="btnRefill" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-200/25 text-xs font-semibold text-pink-50 transition cursor-pointer">🔄 重新落蛋</button>
+      <button id="btnResetAll" type="button" class="px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-300/40 text-xs font-semibold text-rose-100 transition cursor-pointer">♻️ 全部重启</button>
+      <button id="btnSound" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-200/25 text-xs font-semibold text-pink-50 transition cursor-pointer">🔊 音效开</button>
+      <button id="btnLang" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-200/35 text-xs font-semibold text-sky-100 transition cursor-pointer">🌐 EN</button>
+    </div>
+  </header>
+
+  <!-- Main Two-Column Responsive Layout -->
+  <main class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- LEFT: True 3D Sculpted Claw Machine -->
+    <section class="lg:col-span-7">
+      <div class="viewport-card">
+        <div id="canvasWrap" class="canvas-wrap">
+          <div id="threeContainer" class="w-full h-full"></div>
+
+          <!-- Top-Left Camera / Zoom Hint -->
+          <div class="pointer-events-none absolute top-2.5 left-3 px-2.5 py-1 rounded-full bg-black/55 text-pink-100/90 text-[10px] sm:text-[11px] font-medium backdrop-blur-sm border border-white/15">
+            拖动环绕上下左右 · 滚轮放大靠近 · Z凑近看爪
+          </div>
+
+          <!-- Top-Right Live Joystick Direction Badge -->
+          <div id="dirBadge" class="pointer-events-none absolute top-2.5 right-3 px-2.5 py-1 rounded-full bg-black/55 text-amber-200 text-[10px] sm:text-[11px] font-bold backdrop-blur-sm border border-amber-200/25">
+            摇杆待机
+          </div>
+
+          <!-- Floating Toast (only for coins/win/slip events, zero aim hints!) -->
+        </div>
+
+        <!-- Camera Angle & ZOOM Control Strip -->
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-1 flex-wrap">
+            <button id="camLeft" type="button" class="cam-btn">← 看左</button>
+            <button id="camFront" type="button" class="cam-btn active">正面</button>
+            <button id="camRight" type="button" class="cam-btn">看右 →</button>
+            <button id="camBack" type="button" class="cam-btn">看后</button>
+            <button id="camTop" type="button" class="cam-btn">俯视</button>
+            <button id="camFocus" type="button" class="cam-btn" title="拉近镜头靠近机械爪">🔍 凑近</button>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-white/30 px-2 py-1 rounded-xl border border-white/50">
+            <button id="zoomOutBtn" type="button" class="w-5 h-5 rounded-md bg-white/60 hover:bg-white text-[#5a2436] font-black text-xs flex items-center justify-center cursor-pointer" aria-label="缩小">−</button>
+            <input id="zoomSlider" type="range" min="2.8" max="8.2" step="0.05" value="7.35" class="zoom-slider" aria-label="缩放距离" />
+            <button id="zoomInBtn" type="button" class="w-5 h-5 rounded-md bg-white/60 hover:bg-white text-[#5a2436] font-black text-xs flex items-center justify-center cursor-pointer" aria-label="放大靠近">+</button>
+            <span id="zoomPct" class="text-[10px] font-extrabold text-[#5a2436] min-w-[32px] text-right">100%</span>
+          </div>
+        </div>
+
+        <!-- Control Deck: 8-Way Joystick + Credits + Grab Button -->
+        <div class="control-deck flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="joy-grid" aria-label="八向摇杆">
+              <button type="button" class="dir-btn dir-diag" data-dx="-1" data-dz="-1" aria-label="左上">↖</button>
+              <button type="button" class="dir-btn" data-dx="0" data-dz="-1" aria-label="上">↑</button>
+              <button type="button" class="dir-btn dir-diag" data-dx="1" data-dz="-1" aria-label="右上">↗</button>
+
+              <button type="button" class="dir-btn" data-dx="-1" data-dz="0" aria-label="左">←</button>
+              <div id="joystickSocket" class="joystick-socket" title="拖动红球支持360°八向移动">
+                <div id="joystickBall" class="joystick-ball"></div>
+              </div>
+              <button type="button" class="dir-btn" data-dx="1" data-dz="0" aria-label="右">→</button>
+
+              <button type="button" class="dir-btn dir-diag" data-dx="-1" data-dz="1" aria-label="左下">↙</button>
+              <button type="button" class="dir-btn" data-dx="0" data-dz="1" aria-label="下">↓</button>
+              <button type="button" class="dir-btn dir-diag" data-dx="1" data-dz="1" aria-label="右下">↘</button>
+            </div>
+
+            <div class="hidden sm:flex flex-col text-[11px] text-stone-600 leading-snug">
+              <span class="font-bold text-stone-800">八向摇杆控制</span>
+              <span>上下左右 & 四斜向</span>
+              <span class="text-amber-700 font-semibold">纯肉眼对位 · 无提示线</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col items-center gap-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-bold uppercase text-stone-600">CREDITS</span>
+              <div id="creditDisplay" class="led-display text-base leading-none">10</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btnInsertCoin" type="button" class="py-1.5 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 active:translate-y-0.5 text-amber-950 font-extrabold text-xs shadow border border-amber-200 transition cursor-pointer">
+                🪙 投币 +10
+              </button>
+            </div>
+          </div>
+
+          <button id="btnGrab" type="button" class="grab-btn flex flex-col items-center justify-center shrink-0">
+            <span class="text-sm sm:text-base leading-none">抓取</span>
+            <span class="text-[9px] font-bold tracking-wider opacity-80 mt-0.5">DROP</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Stats & Collection Shelf -->
+    <aside class="lg:col-span-5 flex flex-col gap-4 w-full">
+      <!-- Stats Panel -->
+      <div class="shelf-panel p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-pink-50 flex items-center gap-1.5">🏆 号码池战绩</h2>
+          <span id="currentStateBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/30">准备就绪</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          <div class="rounded-xl bg-black/25 p-2 border border-white/10">
+            <div class="text-[10px] text-pink-200/75">已抽出</div>
+            <div id="statCaught" class="num-pill text-lg font-extrabold text-pink-100 mt-0.5">0</div>
+          </div>
+          <div class="rounded-xl bg-black/25 p-2 border border-white/10">
+            <div class="text-[10px] text-pink-200/75">剩余号码</div>
+            <div id="statRemaining" class="num-pill text-lg font-extrabold text-emerald-200 mt-0.5">9999</div>
+          </div>
+          <div class="rounded-xl bg-black/25 p-2 border border-white/10">
+            <div class="text-[10px] text-pink-200/75">机内扭蛋</div>
+            <div id="statInMachine" class="num-pill text-lg font-extrabold text-violet-200 mt-0.5">0</div>
+          </div>
+          <div class="rounded-xl bg-black/25 p-2 border border-white/10">
+            <div class="text-[10px] text-pink-200/75">尝试次数</div>
+            <div id="statTries" class="num-pill text-lg font-extrabold text-amber-200 mt-0.5">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prize Door Preview -->
+      <div id="prizeDoor" class="shelf-panel p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-white/15 transition">
+        <div>
+          <div class="text-[10px] tracking-[0.2em] font-extrabold text-pink-200/75 uppercase">PRIZE 出货口</div>
+          <div id="lastPrizePreview" class="text-xs text-pink-100/90 mt-1 flex items-center gap-2">
+            <span class="text-pink-200/60">抓到的扭蛋会掉进左前出货口</span>
+          </div>
+        </div>
+        <span class="text-lg opacity-75">↗</span>
+      </div>
+
+      <!-- Drawn Numbers Log Panel -->
+      <div class="shelf-panel p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <h2 class="text-sm font-bold text-pink-50 flex items-center gap-1.5">🎟️ 已抽出号码记录</h2>
+          <span id="historyCountBadge" class="num-pill text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-400/20 text-violet-100 border border-violet-300/30">0 / 9999</span>
+        </div>
+        <div class="flex items-center gap-2 mb-2.5">
+          <input
+            id="searchNumberInput"
+            type="text"
+            maxlength="4"
+            inputmode="numeric"
+            placeholder="输入号码查重 (如 0520)"
+            class="flex-1 rounded-xl bg-black/30 border border-pink-200/25 px-3 py-1.5 text-xs text-pink-50 placeholder-pink-200/45 focus:outline-none focus:border-violet-300/70 num-pill"
+          />
+          <button id="btnClearSearch" type="button" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] text-pink-100/80 cursor-pointer">清除</button>
+        </div>
+        <div id="searchResultHint" class="hidden text-[11px] mb-2 px-2.5 py-1 rounded-lg"></div>
+        <div id="drawnHistoryGrid" class="history-scroll max-h-56 overflow-y-auto grid grid-cols-4 sm:grid-cols-5 gap-1.5 pr-1"></div>
+      </div>
+
+      <!-- Rules Note -->
+      <div class="shelf-panel p-3.5 text-xs text-pink-100/82 leading-relaxed flex items-start gap-2.5">
+        <span class="text-base leading-none mt-0.5">🕹️</span>
+        <div>
+          <strong class="text-pink-50">不重复号码规则：</strong>
+          所有扭蛋号码严格限定在 <strong>0001 – 9999</strong>，每个号码仅会出现一次。点击「<strong>🔮 补货扭蛋</strong>」或「<strong>🔄 重新落蛋</strong>」只会从剩余未出号码中抽取，<strong>已出过的号码绝不重复</strong>；点击「<strong>♻️ 全部重启</strong>」可清空记录重新开始。
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Win Celebration Modal (Gacha Number Reveal) -->
+  <div id="winModal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pop-in relative w-full max-w-xs bg-gradient-to-b from-[#fff5f8] to-[#f8dde5] rounded-3xl p-5 text-center shadow-2xl border-2 border-white">
+      <div class="text-xs font-extrabold tracking-widest uppercase text-pink-500">🎉 开蛋成功！</div>
+      <div id="winRarity" class="inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-700 border border-violet-300">唯一编号</div>
+      <div id="winMediaBox" class="my-3 relative flex items-center justify-center min-h-[11.5rem] rounded-2xl bg-white/85 shadow-inner border border-pink-100 p-2 overflow-hidden">
+        <div id="winGachaStage" class="absolute inset-0 flex items-center justify-center">
+          <div id="gachaHalfTop" class="absolute w-28 h-14 -translate-y-7 rounded-t-full border-2 border-white/90 bg-gradient-to-b from-white/75 to-violet-100/55 shadow-md pointer-events-none"></div>
+          <div id="gachaHalfBot" class="absolute w-28 h-14 translate-y-7 rounded-b-full border-2 border-white/80 bg-gradient-to-b from-violet-400 to-fuchsia-500 shadow-lg pointer-events-none"></div>
+          <div id="gachaQuoteCard" class="relative z-10 w-[92%] rounded-2xl bg-gradient-to-br from-[#fffdf7] via-[#fff5f8] to-[#f4eeff] border-2 border-amber-200/90 shadow-xl px-3.5 py-3.5 text-center">
+            <div class="flex items-center justify-center gap-1.5 text-[10px] font-extrabold tracking-widest text-violet-600 uppercase">
+              <span id="gachaQuoteTag">✨ 扭蛋号码</span>
+              <span class="text-amber-400">·</span>
+              <span id="gachaQuoteProgress">第 1 颗</span>
+            </div>
+            <div id="gachaNumberDisplay" class="num-pill mt-1.5 text-5xl leading-none font-black tracking-widest text-violet-700 drop-shadow-sm">0001</div>
+            <div id="gachaQuoteSub" class="mt-2 text-[11px] font-semibold text-stone-500">剩余未出：9998 / 9999</div>
+          </div>
+        </div>
+      </div>
+      <h3 id="winName" class="text-xl font-black text-stone-800 num-pill">扭蛋 #0001</h3>
+      <p id="winDesc" class="text-xs text-stone-600 mt-1">该号码已永久记入已抽出列表，补货不会重复出现。</p>
+      <button id="btnCloseWin" type="button" class="mt-4 w-full py-2.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white font-bold text-sm shadow-lg shadow-pink-500/30 transition cursor-pointer">
+        收进记录，继续扭蛋！
+      </button>
+    </div>
+  </div>
+
+  <!-- Drawn Number Inspect Modal -->
+  <div id="inspectModal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pop-in relative w-full max-w-xs bg-gradient-to-b from-white to-pink-50 rounded-3xl p-5 text-center shadow-2xl border-2 border-white">
+      <button id="btnCloseInspect" type="button" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
+      <div id="inspectRarity" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-2 bg-violet-100 text-violet-700 border border-violet-300">已抽出</div>
+      <div class="my-2 flex flex-col items-center justify-center h-40 rounded-2xl bg-gradient-to-br from-violet-50 via-white to-pink-50 border border-violet-100 p-3 shadow-inner">
+        <div id="inspectColorDot" class="w-10 h-10 rounded-full border-2 border-white shadow-md mb-2"></div>
+        <div id="inspectNumberBig" class="num-pill text-5xl font-black tracking-widest text-violet-700">0001</div>
+      </div>
+      <h3 id="inspectName" class="text-lg font-black text-stone-800 mt-1 num-pill">扭蛋 #0001</h3>
+      <p id="inspectDesc" class="text-xs text-stone-600 mt-1">范围 0001 - 9999，唯一编号不会重复。</p>
+      <div id="inspectMeta" class="mt-3 text-xs font-bold text-violet-700 bg-violet-100/80 py-1.5 px-2 rounded-xl"></div>
+    </div>
+  </div>
+
+  <!-- Full Restart Confirmation Modal -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pop-in relative w-full max-w-xs bg-gradient-to-b from-[#fff5f7] to-[#ffe4ec] rounded-3xl p-5 text-center shadow-2xl border-2 border-white">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-100 border border-rose-200 flex items-center justify-center text-2xl mb-2">♻️</div>
+      <h3 class="text-lg font-black text-stone-800">确定要全部重启吗？</h3>
+      <p class="text-xs text-stone-600 mt-2 leading-relaxed">
+        此操作将清空所有已抽出号码记录（<strong class="num-pill">0001–9999</strong>）、战绩统计与机内扭蛋，并恢复到初始状态重新开始。
+      </p>
+      <div class="mt-4 flex gap-2">
+        <button id="btnCancelReset" type="button" class="flex-1 py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs cursor-pointer transition">取消</button>
+        <button id="btnConfirmReset" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-lg shadow-rose-500/30 cursor-pointer transition">确认全部重启</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      // ============================================================
+      // 1. GACHA NUMBER POOL CONFIG (0001 - 9999, STRICTLY UNIQUE)
+      // ============================================================
+      const MAX_NUMBER = 9999;
+      const STORAGE_KEY = "gacha_number_3d_v1";
+      const INITIAL_PILE_COUNT = 18;
+      const RESTOCK_BATCH_COUNT = 6;
+
+      function formatGachaNum(n) {
+        return String(n).padStart(4, "0");
+      }
+
+      const GACHA_DEF = {
+        id: "gacha",
+        name: "号码扭蛋球",
+        rarity: "唯一编号",
+        rarityClass: "bg-violet-100 text-violet-700 border border-violet-300",
+        desc: "0001 - 9999 唯一不重复号码扭蛋，补货绝不重号。",
+        radius: 0.25,
+        height: 0.50,
+        mass: 0.62,
+        bounce: 0.34,
+        isBox: true,
+        isGacha: true
+      };
+
+      const GACHA_PALETTES = [
+        { bot: 0xff8fab, ribbon: 0xffe066, paper: 0xfffdf2 },
+        { bot: 0x74c0fc, ribbon: 0xff85a2, paper: 0xf8fbff },
+        { bot: 0x63e6be, ribbon: 0xffd43b, paper: 0xf5fffb },
+        { bot: 0xb197fc, ribbon: 0xffa8a8, paper: 0xfbf8ff },
+        { bot: 0xffc078, ribbon: 0x74c0fc, paper: 0xfffbf2 },
+        { bot: 0xfaa2c1, ribbon: 0x63e6be, paper: 0xfff8fa }
+      ];
+      let gachaColorCursor = 0;
+
+      // ============================================================
+      // 2. PROCEDURAL PBR TEXTURES
+      // ============================================================
+      function makeNoiseBump(size = 256, contrast = 42, lines = 0) {
+        const c = document.createElement("canvas");
+        c.width = size; c.height = size;
+        const g = c.getContext("2d");
+        g.fillStyle = "#808080";
+        g.fillRect(0, 0, size, size);
+        // Fine micro-fiber grain
+        for (let i = 0; i < size * size * 0.45; i++) {
+          const x = Math.random() * size, y = Math.random() * size;
+          const v = 128 + (Math.random() - 0.5) * contrast * 2;
+          g.fillStyle = `rgb(${v|0},${v|0},${v|0})`;
+          g.fillRect(x, y, 1.5, 2.5);
+        }
+        // Soft directional plush tuft strokes
+        if (lines === 0) {
+          g.lineWidth = 1.2;
+          for (let i = 0; i < size * 18; i++) {
+            const x = Math.random() * size, y = Math.random() * size;
+            const len = 3 + Math.random() * 5;
+            const a = Math.PI * 0.45 + (Math.random() - 0.5) * 0.55;
+            const v = 128 + (Math.random() - 0.5) * contrast * 2.1;
+            g.strokeStyle = `rgba(${v|0},${v|0},${v|0},0.48)`;
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+          }
+        } else {
+          // Authentic V-stitch chunky knit relief
+          const colW = size / lines;
+          const rowH = colW * 0.85;
+          g.lineWidth = Math.max(1.6, colW * 0.19);
+          for (let x = 0; x < size + colW; x += colW) {
+            for (let y = 0; y < size + rowH; y += rowH) {
+              g.strokeStyle = "rgba(235,235,235,0.42)";
+              g.beginPath();
+              g.moveTo(x - colW * 0.3, y - rowH * 0.32);
+              g.lineTo(x, y + rowH * 0.28);
+              g.lineTo(x + colW * 0.3, y - rowH * 0.32);
+              g.stroke();
+              g.strokeStyle = "rgba(25,25,25,0.22)";
+              g.beginPath();
+              g.moveTo(x - colW * 0.3, y - rowH * 0.1);
+              g.lineTo(x, y + rowH * 0.48);
+              g.stroke();
+            }
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function makeBrushedMetalTex(baseHex = "#f0f0f4", contrast = 18, size = 256) {
+        const c = document.createElement("canvas");
+        c.width = size; c.height = size;
+        const g = c.getContext("2d");
+        g.fillStyle = baseHex;
+        g.fillRect(0, 0, size, size);
+        for (let y = 0; y < size; y++) {
+          const d = ((Math.random() - 0.5) * contrast) | 0;
+          g.fillStyle = d >= 0 ? `rgba(255,255,255,${(d / 255).toFixed(3)})` : `rgba(0,0,0,${(-d / 255).toFixed(3)})`;
+          g.fillRect(0, y, size, 1);
+        }
+        for (let i = 0; i < 650; i++) {
+          const x = Math.random() * size, y = Math.random() * size;
+          g.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.07)";
+          g.fillRect(x, y, 24 + Math.random() * 64, 1);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeKnurledRubberTex(size = 128) {
+        const c = document.createElement("canvas");
+        c.width = size; c.height = size;
+        const g = c.getContext("2d");
+        g.fillStyle = "#808080";
+        g.fillRect(0, 0, size, size);
+        g.strokeStyle = "rgba(30,30,30,0.65)";
+        g.lineWidth = 2;
+        const step = 12;
+        for (let i = -size; i < size * 2; i += step) {
+          g.beginPath(); g.moveTo(i, 0); g.lineTo(i + size, size); g.stroke();
+          g.beginPath(); g.moveTo(i + size, 0); g.lineTo(i, size); g.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 2);
+        return tex;
+      }
+
+      function makeFloorDeckTex(size = 512) {
+        const c = document.createElement("canvas");
+        c.width = size; c.height = size;
+        const g = c.getContext("2d");
+        const grad = g.createRadialGradient(size * 0.5, size * 0.5, 40, size * 0.5, size * 0.5, size * 0.72);
+        grad.addColorStop(0, "#a89896");
+        grad.addColorStop(0.65, "#8a7b79");
+        grad.addColorStop(1, "#695c5b");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+        // Subtle brushed deck grain
+        for (let i = 0; i < 1600; i++) {
+          const x = Math.random() * size, y = Math.random() * size;
+          g.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.045)";
+          g.fillRect(x, y, 18 + Math.random() * 44, 1.5);
+        }
+        // Subtle perforated arcade floor dots & panel seams
+        g.fillStyle = "rgba(70,56,58,0.18)";
+        for (let y = 24; y < size; y += 32) {
+          for (let x = 24; x < size; x += 32) {
+            g.beginPath(); g.arc(x, y, 2.1, 0, Math.PI * 2); g.fill();
+          }
+        }
+        g.strokeStyle = "rgba(80,66,68,0.22)";
+        g.lineWidth = 3;
+        g.strokeRect(10, 10, size - 20, size - 20);
+        g.beginPath(); g.moveTo(size * 0.5, 0); g.lineTo(size * 0.5, size); g.stroke();
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeSoftShadowTex(size = 128) {
+        const c = document.createElement("canvas");
+        c.width = size; c.height = size;
+        const g = c.getContext("2d");
+        const grad = g.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size / 2);
+        grad.addColorStop(0, "rgba(28,16,22,0.72)");
+        grad.addColorStop(0.45, "rgba(32,18,24,0.34)");
+        grad.addColorStop(1, "rgba(32,18,24,0)");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+        return new THREE.CanvasTexture(c);
+      }
+
+      const plushBump = makeNoiseBump(256, 48, 0);
+      const knitBump = makeNoiseBump(256, 30, 18);
+      const brushedBump = makeBrushedMetalTex("#808080", 40, 256);
+      const paintMicroBump = makeNoiseBump(128, 12, 0);
+      const rubberGripBump = makeKnurledRubberTex(128);
+      const softShadowTex = makeSoftShadowTex(128);
+
+
+      // ============================================================
+      // 3. 3D GACHA CAPSULE SCULPTOR (WITH INNER NUMBER SLIP)
+      // ============================================================
+      const _numTexCache = new Map();
+      function makeNumberSlipTex(numStr, accentHex) {
+        const key = `${numStr}_${accentHex}`;
+        if (_numTexCache.has(key)) return _numTexCache.get(key);
+        const c = document.createElement("canvas");
+        c.width = 256; c.height = 128;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#fffdf7";
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(8, 8, 240, 112);
+        ctx.fillStyle = "#3b0764";
+        ctx.font = "900 68px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(numStr, 128, 66);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        if (_numTexCache.size > 80) {
+          const firstKey = _numTexCache.keys().next().value;
+          const old = _numTexCache.get(firstKey);
+          if (old) old.dispose();
+          _numTexCache.delete(firstKey);
+        }
+        _numTexCache.set(key, tex);
+        return tex;
+      }
+
+      function sculptGacha(numberVal) {
+        const g = new THREE.Group();
+        const pal = GACHA_PALETTES[gachaColorCursor % GACHA_PALETTES.length];
+        gachaColorCursor++;
+        const R = 0.245;
+        const colorHex = "#" + pal.bot.toString(16).padStart(6, "0");
+        const numStr = formatGachaNum(numberVal);
+
+        // Opaque glossy pastel bottom hemisphere
+        const botGeo = new THREE.SphereGeometry(R, 32, 20, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5);
+        const botMat = new THREE.MeshPhysicalMaterial({
+          color: pal.bot, roughness: 0.20, metalness: 0.04, clearcoat: 0.92, clearcoatRoughness: 0.08
+        });
+        g.add(new THREE.Mesh(botGeo, botMat));
+
+        // Flat inner deck inside bottom shell
+        const innerDeck = new THREE.Mesh(
+          new THREE.CircleGeometry(R * 0.95, 28),
+          new THREE.MeshStandardMaterial({ color: pal.bot, roughness: 0.35 })
+        );
+        innerDeck.rotation.x = -Math.PI / 2;
+        innerDeck.position.y = 0.002;
+        g.add(innerDeck);
+
+        // Translucent glossy clear top acrylic hemisphere
+        const topGeo = new THREE.SphereGeometry(R, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.5);
+        const topMat = new THREE.MeshPhysicalMaterial({
+          color: 0xffffff, roughness: 0.08, metalness: 0.02,
+          transparent: true, opacity: 0.42, clearcoat: 1.0, clearcoatRoughness: 0.05,
+          depthWrite: false
+        });
+        g.add(new THREE.Mesh(topGeo, topMat));
+
+        // Equator white snap-fit seam ring
+        const seamRing = new THREE.Mesh(
+          new THREE.TorusGeometry(R * 1.005, 0.015, 10, 36),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.05 })
+        );
+        seamRing.rotation.x = Math.PI / 2;
+        g.add(seamRing);
+
+        // Tiny rolled fortune/number paper slip inside the capsule
+        const slipGroup = new THREE.Group();
+        const paper = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.056, 0.056, 0.20, 14),
+          new THREE.MeshStandardMaterial({ color: pal.paper, roughness: 0.70 })
+        );
+        paper.rotation.z = Math.PI / 2;
+        slipGroup.add(paper);
+
+        const ribbon = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.059, 0.059, 0.036, 14),
+          new THREE.MeshStandardMaterial({ color: pal.ribbon, roughness: 0.35, metalness: 0.12 })
+        );
+        ribbon.rotation.z = Math.PI / 2;
+        slipGroup.add(ribbon);
+
+        // Small printed number tag standing slightly tilted inside the dome
+        const tagTex = makeNumberSlipTex(numStr, colorHex);
+        const tagMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.20, 0.10),
+          new THREE.MeshStandardMaterial({ map: tagTex, roughness: 0.45, side: THREE.DoubleSide })
+        );
+        tagMesh.position.set(0, 0.095, 0);
+        tagMesh.rotation.x = -0.35;
+        slipGroup.add(tagMesh);
+
+        slipGroup.position.set(0, 0.055, 0);
+        slipGroup.rotation.y = 0.45;
+        g.add(slipGroup);
+
+        // Little gold star seal on the top dome
+        const seal = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.042, 0.042, 0.008, 6),
+          new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.25, metalness: 0.55 })
+        );
+        seal.position.set(0, R * 0.96, 0);
+        g.add(seal);
+
+        g.userData.gachaColorHex = colorHex;
+        return g;
+      }
+
+      // ============================================================
+      // 4. SOUND ENGINE
+      // ============================================================
+      // 4. SOUND ENGINE
+      // ============================================================
+      class ArcadeAudio {
+        constructor() { this.ctx = null; this.master = null; this.muted = false; this.lastThud = 0; }
+        unlock() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) {
+              this.ctx = new AC();
+              // Warm master low-pass + gentle gain so every sound feels silky & studio-mixed
+              const lpf = this.ctx.createBiquadFilter();
+              lpf.type = "lowpass";
+              lpf.frequency.value = 5200;
+              lpf.Q.value = 0.6;
+              const masterGain = this.ctx.createGain();
+              masterGain.gain.value = 0.82;
+              lpf.connect(masterGain);
+              masterGain.connect(this.ctx.destination);
+              this.master = lpf;
+            }
+          }
+          if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+        }
+        toggle() { this.muted = !this.muted; return !this.muted; }
+        chime(freq, dur = 0.36, vol = 0.09, delay = 0, harmonic = 2.0) {
+          if (this.muted || !this.ctx || !this.master) return;
+          const now = this.ctx.currentTime + delay;
+          const o1 = this.ctx.createOscillator();
+          const o2 = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          const g2 = this.ctx.createGain();
+          o1.type = "sine"; o1.frequency.setValueAtTime(freq, now);
+          o2.type = "triangle"; o2.frequency.setValueAtTime(freq * harmonic, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(vol, now + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          g2.gain.setValueAtTime(0.0001, now);
+          g2.gain.linearRampToValueAtTime(vol * 0.22, now + 0.008);
+          g2.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.52);
+          o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(this.master);
+          o1.start(now); o2.start(now);
+          o1.stop(now + dur + 0.03); o2.stop(now + dur + 0.03);
+        }
+        tone(freq, dur, type = "sine", vol = 0.08, delay = 0, endFreq = null) {
+          if (this.muted || !this.ctx || !this.master) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain); gain.connect(this.master);
+          osc.start(now); osc.stop(now + dur + 0.025);
+        }
+        coin() {
+          this.unlock();
+          // Crisp, bright Japanese arcade coin chime (E6 -> B6 shimmer)
+          this.chime(1318.5, 0.22, 0.085, 0, 2.0);
+          this.chime(1975.5, 0.42, 0.075, 0.075, 2.0);
+        }
+        tick() {
+          if (this.muted || !this.ctx) return;
+          // Soft wooden tactile joystick click
+          this.tone(360 + Math.random() * 45, 0.04, "sine", 0.022, 0, 210);
+        }
+        dropStart() {
+          this.unlock();
+          // Warm marimba two-note start cue
+          this.chime(587.3, 0.18, 0.065, 0, 3.0);
+          this.chime(440.0, 0.28, 0.055, 0.085, 2.0);
+        }
+        clamp() {
+          this.unlock();
+          // Smooth damped mechanical solenoid click (no harsh square/saw buzz)
+          this.tone(240, 0.075, "triangle", 0.055, 0, 92);
+          this.tone(128, 0.09, "sine", 0.05, 0.028, 72);
+        }
+        strain() {
+          if (this.muted || !this.ctx) return;
+          this.tone(155 + Math.random() * 20, 0.065, "sine", 0.016, 0, 128);
+        }
+        bounce(intensity = 0.5) {
+          if (this.muted || !this.ctx) return;
+          const now = performance.now();
+          if (now - this.lastThud < 58) return;
+          this.lastThud = now;
+          const startF = 115 + intensity * 48;
+          this.tone(startF, 0.11, "sine", Math.min(0.068, 0.018 + intensity * 0.042), 0, 56);
+        }
+        slip() {
+          this.unlock();
+          // Gentle wistful music-box sigh instead of harsh sawtooth
+          this.chime(523.25, 0.24, 0.05, 0, 2.0);
+          this.chime(415.30, 0.28, 0.046, 0.11, 2.0);
+          this.chime(329.63, 0.36, 0.042, 0.23, 2.0);
+        }
+        win() {
+          this.unlock();
+          // Sparkling celesta major-9th celebration arpeggio
+          [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98].forEach((n, i, arr) => {
+            this.chime(n, i === arr.length - 1 ? 0.65 : 0.26, 0.085, i * 0.075, 2.0);
+          });
+        }
+        gachaOpen() {
+          this.unlock();
+          // Playful capsule pop + fairy sparkle chord
+          this.tone(320, 0.09, "sine", 0.08, 0, 740);
+          [783.99, 987.77, 1174.66, 1567.98].forEach((n, i) => {
+            this.chime(n, 0.62, 0.075, 0.07 + i * 0.055, 2.0);
+          });
+        }
+      }
+      const audio = new ArcadeAudio();
+
+      // ============================================================
+
+      // ============================================================
+      // 5. STATE, UNIQUE NUMBER POOL & 3D DIMENSIONS
+      // ============================================================
+      const BOX_W = 3.8;
+      const BOX_D = 3.0;
+      const BOX_H = 3.0;
+      const RAIL_Y = 2.66;
+      const CHUTE_X = -1.26;
+      const CHUTE_Z = 0.86;
+      const CHUTE_SIZE = 1.02;
+      const CHUTE_WALL_H = 0.68;
+
+      const state = {
+        credits: 10,
+        caughtCount: 0,
+        tries: 0,
+        missesInRow: 0,
+        pityCount: 0,
+        isPityTurn: false,
+        difficulty: "arcade",
+        machineStyle: "pink",
+        drawnNumbers: new Set(),
+        drawnHistory: [],
+        lastCaught: null,
+        phase: "IDLE",
+        clawX: 0.35, clawZ: 0.05, clawY: 2.15,
+        clawVX: 0, clawVZ: 0,
+        clawOpen: 0.82,
+        swingX: 0, swingZ: 0, swingVX: 0, swingVZ: 0,
+        headTiltX: 0, headTiltZ: 0, headTiltVX: 0, headTiltVZ: 0,
+        prevClawVX: 0, prevClawVZ: 0,
+        dropWhipX: 0, dropWhipZ: 0,
+        targetDropY: 0.56,
+        grabbedToy: null,
+        willSlip: false,
+        slipY: 1.4,
+        grabStrain: 0,
+        phaseTimer: 0,
+        joyDX: 0, joyDZ: 0,
+        keys: {},
+        camYaw: 0, camPitch: 0.16, camDist: 7.35,
+        targetYaw: 0, targetPitch: 0.16, targetDist: 7.35,
+        focusOnClaw: false,
+        lookX: 0, lookY: 1.50, lookZ: 0,
+        lastTickAt: 0, lastStrainAt: 0,
+        toys: []
+      };
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const p = JSON.parse(saved);
+          if (p && typeof p === "object") {
+            if (Array.isArray(p.drawnNumbers)) {
+              p.drawnNumbers.forEach(n => {
+                const v = Number(n);
+                if (Number.isInteger(v) && v >= 1 && v <= MAX_NUMBER) state.drawnNumbers.add(v);
+              });
+            }
+            if (Array.isArray(p.drawnHistory)) {
+              state.drawnHistory = p.drawnHistory.filter(item =>
+                item && Number.isInteger(item.num) && item.num >= 1 && item.num <= MAX_NUMBER
+              );
+              // Ensure Set and history stay synced
+              state.drawnHistory.forEach(item => state.drawnNumbers.add(item.num));
+            }
+            state.caughtCount = state.drawnNumbers.size;
+            state.tries = Number(p.tries) || 0;
+            state.pityCount = Number(p.pityCount) || 0;
+            if (typeof p.credits === "number" && p.credits >= 0) state.credits = p.credits;
+            if (state.drawnHistory.length > 0) state.lastCaught = state.drawnHistory[0];
+            if (typeof p.machineStyle === "string" && ["pink","cyber","matcha","gold"].includes(p.machineStyle)) {
+              state.machineStyle = p.machineStyle;
+            }
+          }
+        }
+      } catch (e) {}
+
+      function persistState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            drawnNumbers: Array.from(state.drawnNumbers),
+            drawnHistory: state.drawnHistory,
+            caughtCount: state.caughtCount,
+            tries: state.tries,
+            credits: state.credits,
+            pityCount: state.pityCount,
+            machineStyle: state.machineStyle
+          }));
+        } catch (e) {}
+      }
+
+      function getActiveNumbersSet() {
+        const active = new Set();
+        for (let i = 0; i < state.toys.length; i++) {
+          const t = state.toys[i];
+          if (t.state !== "REMOVED" && Number.isInteger(t.number)) {
+            active.add(t.number);
+          }
+        }
+        return active;
+      }
+
+      function getAvailableCount() {
+        const active = getActiveNumbersSet();
+        let taken = state.drawnNumbers.size;
+        active.forEach(n => { if (!state.drawnNumbers.has(n)) taken++; });
+        return Math.max(0, MAX_NUMBER - taken);
+      }
+
+      function drawUniqueNumbers(count) {
+        const active = getActiveNumbersSet();
+        const available = getAvailableCount();
+        const target = Math.min(count, available);
+        if (target <= 0) return [];
+        const picked = [];
+        const pickedSet = new Set();
+
+        // When pool is still spacious, use fast rejection sampling
+        if (available > 600 && target < available * 0.4) {
+          let guard = 0;
+          while (picked.length < target && guard < target * 60 + 2000) {
+            guard++;
+            const candidate = 1 + Math.floor(Math.random() * MAX_NUMBER);
+            if (!state.drawnNumbers.has(candidate) && !active.has(candidate) && !pickedSet.has(candidate)) {
+              pickedSet.add(candidate);
+              picked.push(candidate);
+            }
+          }
+        }
+        // Fallback exact remaining scan guarantees no duplicates and finishes last numbers cleanly
+        if (picked.length < target) {
+          const remaining = [];
+          for (let n = 1; n <= MAX_NUMBER; n++) {
+            if (!state.drawnNumbers.has(n) && !active.has(n) && !pickedSet.has(n)) {
+              remaining.push(n);
+            }
+          }
+          for (let i = remaining.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+          }
+          for (let k = 0; k < remaining.length && picked.length < target; k++) {
+            picked.push(remaining[k]);
+          }
+        }
+        return picked;
+      }
+
+      function recordDrawnNumber(toy) {
+        let num = toy.number;
+        // Double-safety guard against any duplicate
+        if (!Number.isInteger(num) || state.drawnNumbers.has(num)) {
+          const fallback = drawUniqueNumbers(1);
+          num = fallback.length > 0 ? fallback[0] : 0;
+        }
+        const entry = {
+          num,
+          str: formatGachaNum(num),
+          colorHex: toy.gachaColorHex || "#a78bfa",
+          order: state.drawnNumbers.size + 1,
+          drawnAt: new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        };
+        if (num >= 1 && num <= MAX_NUMBER) {
+          state.drawnNumbers.add(num);
+          state.drawnHistory.unshift(entry);
+          state.caughtCount = state.drawnNumbers.size;
+        }
+        return entry;
+      }
+
+      // DOM refs
+      const threeContainer = document.getElementById("threeContainer");
+      const canvasWrap = document.getElementById("canvasWrap");
+      const creditDisplay = document.getElementById("creditDisplay");
+      const statCaught = document.getElementById("statCaught");
+      const statRemaining = document.getElementById("statRemaining");
+      const statInMachine = document.getElementById("statInMachine");
+      const statTries = document.getElementById("statTries");
+      const currentStateBadge = document.getElementById("currentStateBadge");
+      const drawnHistoryGrid = document.getElementById("drawnHistoryGrid");
+      const historyCountBadge = document.getElementById("historyCountBadge");
+      const searchNumberInput = document.getElementById("searchNumberInput");
+      const btnClearSearch = document.getElementById("btnClearSearch");
+      const searchResultHint = document.getElementById("searchResultHint");
+      const lastPrizePreview = document.getElementById("lastPrizePreview");
+      const dirBadge = document.getElementById("dirBadge");
+
+      const btnGrab = document.getElementById("btnGrab");
+      const btnInsertCoin = document.getElementById("btnInsertCoin");
+      const btnRefill = document.getElementById("btnRefill");
+      const btnRestockGacha = document.getElementById("btnRestockGacha");
+      const btnResetAll = document.getElementById("btnResetAll");
+      const btnSound = document.getElementById("btnSound");
+      const modeRelax = document.getElementById("modeRelax");
+      const modeArcade = document.getElementById("modeArcade");
+      const joystickSocket = document.getElementById("joystickSocket");
+      const joystickBall = document.getElementById("joystickBall");
+      const dirButtons = Array.from(document.querySelectorAll(".dir-btn"));
+      const prizeDoor = document.getElementById("prizeDoor");
+
+      const camLeft = document.getElementById("camLeft");
+      const camFront = document.getElementById("camFront");
+      const camRight = document.getElementById("camRight");
+      const camBack = document.getElementById("camBack");
+      const camTop = document.getElementById("camTop");
+      const camFocus = document.getElementById("camFocus");
+      const zoomSlider = document.getElementById("zoomSlider");
+      const zoomInBtn = document.getElementById("zoomInBtn");
+      const zoomOutBtn = document.getElementById("zoomOutBtn");
+      const zoomPct = document.getElementById("zoomPct");
+
+      const winModal = document.getElementById("winModal");
+      const winName = document.getElementById("winName");
+      const winDesc = document.getElementById("winDesc");
+      const winRarity = document.getElementById("winRarity");
+      const winGachaStage = document.getElementById("winGachaStage");
+      const gachaHalfTop = document.getElementById("gachaHalfTop");
+      const gachaHalfBot = document.getElementById("gachaHalfBot");
+      const gachaQuoteCard = document.getElementById("gachaQuoteCard");
+      const gachaQuoteTag = document.getElementById("gachaQuoteTag");
+      const gachaQuoteProgress = document.getElementById("gachaQuoteProgress");
+      const gachaNumberDisplay = document.getElementById("gachaNumberDisplay");
+      const gachaQuoteSub = document.getElementById("gachaQuoteSub");
+      const btnCloseWin = document.getElementById("btnCloseWin");
+
+      const inspectModal = document.getElementById("inspectModal");
+      const inspectColorDot = document.getElementById("inspectColorDot");
+      const inspectNumberBig = document.getElementById("inspectNumberBig");
+      const inspectName = document.getElementById("inspectName");
+      const inspectDesc = document.getElementById("inspectDesc");
+      const inspectRarity = document.getElementById("inspectRarity");
+      const inspectMeta = document.getElementById("inspectMeta");
+      const btnCloseInspect = document.getElementById("btnCloseInspect");
+
+      const resetModal = document.getElementById("resetModal");
+      const btnCancelReset = document.getElementById("btnCancelReset");
+      const btnConfirmReset = document.getElementById("btnConfirmReset");
+      // ============================================================
+      // 6. THREE.JS SCENE & REALISTIC GLASS CABINET
+      // ============================================================
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x2c202a);
+      scene.fog = new THREE.Fog(0x2c202a, 14.5, 30);
+
+      // 360° Cozy Japanese Arcade / Pastel Boutique Hall Panorama Backdrop
+      function buildArcadeBackdrop() {
+        const W = 2048, H = 1024;
+        const c = document.createElement("canvas");
+        c.width = W; c.height = H;
+        const g = c.getContext("2d");
+
+        // Warm twilight mall gradient (soft cream-peach ceiling -> dusty rose-plum walls -> warm oak floor)
+        const sky = g.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0.0, "#3b2c3a");
+        sky.addColorStop(0.24, "#573c4d");
+        sky.addColorStop(0.46, "#3a2936");
+        sky.addColorStop(0.58, "#281c24");
+        sky.addColorStop(0.64, "#5b4133");
+        sky.addColorStop(1.0, "#2f2018");
+        g.fillStyle = sky;
+        g.fillRect(0, 0, W, H);
+
+        // Recessed warm ceiling LED strips (mall atrium feel)
+        for (let i = 0; i < 8; i++) {
+          const lx = i * (W / 8) + 40;
+          const lg = g.createRadialGradient(lx + 90, 120, 12, lx + 90, 120, 160);
+          lg.addColorStop(0, "rgba(255, 240, 218, 0.72)");
+          lg.addColorStop(0.4, "rgba(255, 210, 185, 0.24)");
+          lg.addColorStop(1, "rgba(255, 210, 185, 0)");
+          g.fillStyle = lg;
+          g.fillRect(lx - 80, 0, 340, 290);
+          g.fillStyle = "rgba(255, 248, 232, 0.85)";
+          g.fillRect(lx, 84, 175, 16);
+        }
+
+        // Soft-focus rows of adjacent pastel claw machines around the room
+        const cabColors = ["#f4a6bc", "#9bd0ff", "#a7f0d2", "#ffe08a", "#c9b5ff", "#ffc29e"];
+        for (let i = 0; i < 14; i++) {
+          const x = i * (W / 14) + 12;
+          const cw = W / 14 - 26;
+          const topY = 305 + (i % 2) * 12;
+          const ch = 310 - (i % 2) * 12;
+          const col = cabColors[i % cabColors.length];
+
+          // Outer glow
+          const glow = g.createRadialGradient(x + cw / 2, topY + 110, 10, x + cw / 2, topY + 110, 115);
+          glow.addColorStop(0, col + "44");
+          glow.addColorStop(1, "rgba(0,0,0,0)");
+          g.fillStyle = glow;
+          g.fillRect(x - 45, topY - 40, cw + 90, ch + 60);
+
+          // Machine silhouette body
+          g.fillStyle = "rgba(38, 26, 36, 0.72)";
+          g.fillRect(x, topY, cw, ch);
+
+          // Illuminated top marquee bar
+          g.fillStyle = col + "cc";
+          g.fillRect(x + 4, topY + 4, cw - 8, 24);
+
+          // Soft lit glass showcase window
+          const winG = g.createLinearGradient(0, topY + 34, 0, topY + 175);
+          winG.addColorStop(0, "rgba(255, 245, 238, 0.55)");
+          winG.addColorStop(1, "rgba(220, 195, 210, 0.18)");
+          g.fillStyle = winG;
+          g.fillRect(x + 8, topY + 34, cw - 16, 138);
+
+          // Little blurred plush shapes inside neighboring machines
+          for (let p = 0; p < 4; p++) {
+            g.fillStyle = cabColors[(i + p + 1) % cabColors.length] + "99";
+            g.beginPath();
+            g.arc(x + 22 + p * ((cw - 44) / 3), topY + 150 - (p % 2) * 14, 15, 0, Math.PI * 2);
+            g.fill();
+          }
+
+          // Lower pastel skirt
+          g.fillStyle = col + "40";
+          g.fillRect(x + 4, topY + 180, cw - 8, ch - 186);
+        }
+
+        // Warm bokeh fairy lights drifting across upper background
+        for (let i = 0; i < 65; i++) {
+          const bx = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+          const by = (Math.sin(i * 78.233) * 19341.123) % 1;
+          const px = Math.abs(bx) * W;
+          const py = 120 + Math.abs(by) * 340;
+          const br = 8 + (i % 5) * 7;
+          const bCol = i % 3 === 0 ? "255,235,190" : (i % 3 === 1 ? "255,190,215" : "180,225,255");
+          const bg = g.createRadialGradient(px, py, 1, px, py, br);
+          bg.addColorStop(0, `rgba(${bCol}, 0.65)`);
+          bg.addColorStop(0.5, `rgba(${bCol}, 0.22)`);
+          bg.addColorStop(1, `rgba(${bCol}, 0)`);
+          g.fillStyle = bg;
+          g.beginPath();
+          g.arc(px, py, br, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Subtle warm wood floor planks near the bottom band
+        g.strokeStyle = "rgba(255, 220, 190, 0.08)";
+        g.lineWidth = 2;
+        for (let y = 650; y < H; y += 34) {
+          g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(24, 48, 28),
+          new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
+        );
+        dome.position.y = 1.6;
+        return dome;
+      }
+
+      const camera = new THREE.PerspectiveCamera(42, 1.4, 0.1, 45);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.96;
+      scene.add(buildArcadeBackdrop());
+      // Grounded warm oak arcade floor disc beneath the machine
+      const roomFloor = new THREE.Mesh(
+        new THREE.CircleGeometry(18, 48),
+        new THREE.MeshStandardMaterial({ color: 0x4b352a, roughness: 0.72, metalness: 0.08 })
+      );
+      roomFloor.rotation.x = -Math.PI / 2;
+      roomFloor.position.y = -2.25;
+      roomFloor.receiveShadow = true;
+      scene.add(roomFloor);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      // Balanced dark arcade studio reflection map (crisp metal specular without washing out plush!)
+      try {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(0x140f13);
+        const sbMain = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 1.5), new THREE.MeshBasicMaterial({ color: 0xd8cfc4 }));
+        sbMain.position.set(0, 5.2, 2.2); sbMain.lookAt(0, 0, 0); envScene.add(sbMain);
+        const sbLeft = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.8), new THREE.MeshBasicMaterial({ color: 0x8f6275 }));
+        sbLeft.position.set(-5.2, 2.4, 1.0); sbLeft.lookAt(0, 0, 0); envScene.add(sbLeft);
+        const sbRight = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.8), new THREE.MeshBasicMaterial({ color: 0x627f9e }));
+        sbRight.position.set(5.2, 2.4, 1.0); sbRight.lookAt(0, 0, 0); envScene.add(sbRight);
+        const tube1 = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 4.2), new THREE.MeshBasicMaterial({ color: 0xfff5e6 }));
+        tube1.position.set(-2.5, 3.8, 2.6); tube1.lookAt(0, 0, 0); envScene.add(tube1);
+        const tube2 = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 4.2), new THREE.MeshBasicMaterial({ color: 0xeaf4ff }));
+        tube2.position.set(2.5, 3.8, 2.6); tube2.lookAt(0, 0, 0); envScene.add(tube2);
+        scene.environment = pmrem.fromScene(envScene, 0.045).texture;
+        pmrem.dispose();
+      } catch (e) {}
+      threeContainer.appendChild(renderer.domElement);
+
+      // High-contrast cinematic studio arcade lighting (deep shadows + rich plush saturation!)
+      const hemiLight = new THREE.HemisphereLight(0xffeede, 0x24191e, 0.34);
+      scene.add(hemiLight);
+      const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.05);
+      keyLight.position.set(3.4, 6.8, 4.4);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 1.5;
+      keyLight.shadow.camera.far = 16;
+      keyLight.shadow.camera.left = -2.8;
+      keyLight.shadow.camera.right = 2.8;
+      keyLight.shadow.camera.top = 3.8;
+      keyLight.shadow.camera.bottom = -1.6;
+      keyLight.shadow.bias = -0.0007;
+      keyLight.shadow.radius = 2.4;
+      scene.add(keyLight);
+
+      const backFillLight = new THREE.DirectionalLight(0xffb8cf, 0.28);
+      backFillLight.position.set(-2.5, 3.8, -5.2);
+      scene.add(backFillLight);
+      const rimLight = new THREE.DirectionalLight(0xaad0ff, 0.38);
+      rimLight.position.set(-2.8, 4.9, -3.4);
+      scene.add(rimLight);
+
+      const innerLightTop = new THREE.PointLight(0xffeed6, 0.48, 6.8);
+      innerLightTop.position.set(0, 2.52, 0.15);
+      scene.add(innerLightTop);
+
+      const pinkMetalMat = new THREE.MeshStandardMaterial({
+        color: 0xd9829a, bumpMap: paintMicroBump, bumpScale: 0.007,
+        roughness: 0.36, metalness: 0.24, envMapIntensity: 0.65
+      });
+      const pinkTrimMat = new THREE.MeshStandardMaterial({
+        color: 0xc2657f, bumpMap: paintMicroBump, bumpScale: 0.008,
+        roughness: 0.40, metalness: 0.28, envMapIntensity: 0.65
+      });
+      const chromeMat = new THREE.MeshStandardMaterial({
+        color: 0xe6e6ec, bumpMap: brushedBump, bumpScale: 0.006,
+        roughness: 0.18, metalness: 0.96, envMapIntensity: 1.15
+      });
+      const darkRubberMat = new THREE.MeshStandardMaterial({
+        color: 0xc94065, bumpMap: rubberGripBump, bumpScale: 0.02,
+        roughness: 0.72, metalness: 0.02, envMapIntensity: 0.35
+      });
+      const ledTubeMat = new THREE.MeshBasicMaterial({ color: 0xfff5e4 });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xeaf6ff, transparent: true, opacity: 0.06,
+        roughness: 0.05, metalness: 0.08, clearcoat: 0.9, clearcoatRoughness: 0.05,
+        reflectivity: 0.85, envMapIntensity: 0.9, depthWrite: false, side: THREE.DoubleSide
+      });
+
+      // Subtle grounded arcade room floor beneath the cabinet
+      const studioGround = new THREE.Mesh(
+        new THREE.CircleGeometry(14, 48),
+        new THREE.MeshStandardMaterial({ color: 0x1b151a, roughness: 0.82, metalness: 0.12 })
+      );
+      studioGround.rotation.x = -Math.PI / 2;
+      studioGround.position.y = -1.255;
+      studioGround.receiveShadow = true;
+      scene.add(studioGround);
+
+      const floorDeckTex = makeFloorDeckTex(512);
+      const floorMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(BOX_W, 0.12, BOX_D),
+        new THREE.MeshStandardMaterial({ map: floorDeckTex, roughness: 0.56, metalness: 0.24 })
+      );
+      floorMesh.position.set(0, -0.06, 0);
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      const baseSkirt = new THREE.Mesh(new THREE.BoxGeometry(BOX_W + 0.34, 1.15, BOX_D + 0.34), pinkMetalMat);
+      baseSkirt.position.set(0, -0.68, 0);
+      baseSkirt.castShadow = true;
+      baseSkirt.receiveShadow = true;
+      scene.add(baseSkirt);
+
+      // Transparent back glass too so you can literally orbit behind ("看后") and see the toys' backs!
+      const backGlass = new THREE.Mesh(new THREE.PlaneGeometry(BOX_W, BOX_H - 0.08), glassMat);
+      backGlass.position.set(0, BOX_H / 2, -BOX_D / 2 - 0.02);
+      scene.add(backGlass);
+      const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(BOX_W, BOX_H - 0.08), glassMat);
+      frontGlass.position.set(0, BOX_H / 2, BOX_D / 2 + 0.02);
+      scene.add(frontGlass);
+      const leftGlass = new THREE.Mesh(new THREE.PlaneGeometry(BOX_D, BOX_H - 0.08), glassMat);
+      leftGlass.rotation.y = Math.PI / 2; leftGlass.position.set(-BOX_W / 2 - 0.02, BOX_H / 2, 0);
+      scene.add(leftGlass);
+      const rightGlass = new THREE.Mesh(new THREE.PlaneGeometry(BOX_D, BOX_H - 0.08), glassMat);
+      rightGlass.rotation.y = -Math.PI / 2; rightGlass.position.set(BOX_W / 2 + 0.02, BOX_H / 2, 0);
+      scene.add(rightGlass);
+
+      [
+        [-BOX_W / 2 - 0.08, -BOX_D / 2 - 0.08],
+        [ BOX_W / 2 + 0.08, -BOX_D / 2 - 0.08],
+        [-BOX_W / 2 - 0.08,  BOX_D / 2 + 0.08],
+        [ BOX_W / 2 + 0.08,  BOX_D / 2 + 0.08]
+      ].forEach(([cx, cz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.19, BOX_H + 0.18, 0.19), pinkMetalMat);
+        post.position.set(cx, BOX_H / 2, cz);
+        post.castShadow = true;
+        post.receiveShadow = true;
+        scene.add(post);
+      });
+
+      const ledGeo = new THREE.BoxGeometry(0.06, BOX_H - 0.25, 0.06);
+      [
+        [-BOX_W / 2 + 0.04,  BOX_D / 2 - 0.04],
+        [ BOX_W / 2 - 0.04,  BOX_D / 2 - 0.04],
+        [-BOX_W / 2 + 0.04, -BOX_D / 2 + 0.04],
+        [ BOX_W / 2 - 0.04, -BOX_D / 2 + 0.04]
+      ].forEach(([lx, lz]) => {
+        const tube = new THREE.Mesh(ledGeo, ledTubeMat);
+        tube.position.set(lx, BOX_H / 2, lz);
+        scene.add(tube);
+      });
+
+      const roofMesh = new THREE.Mesh(new THREE.BoxGeometry(BOX_W + 0.36, 0.56, BOX_D + 0.36), pinkTrimMat);
+      roofMesh.position.set(0, BOX_H + 0.28, 0);
+      roofMesh.castShadow = true;
+      roofMesh.receiveShadow = true;
+      scene.add(roofMesh);
+
+      const signCanvas = document.createElement("canvas");
+      signCanvas.width = 512; signCanvas.height = 128;
+      const sctx = signCanvas.getContext("2d");
+      sctx.fillStyle = "#dc7b95"; sctx.fillRect(0, 0, 512, 128);
+      sctx.shadowColor = "#ffd1e0"; sctx.shadowBlur = 22;
+      sctx.fillStyle = "#ffffff"; sctx.font = "900 72px Inter, sans-serif";
+      sctx.textAlign = "center"; sctx.textBaseline = "middle";
+      sctx.fillText("GACHA 9999", 256, 68);
+      const signTex = new THREE.CanvasTexture(signCanvas);
+      signTex.encoding = THREE.sRGBEncoding;
+      const signMat = new THREE.MeshStandardMaterial({
+        map: signTex, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.65, roughness: 0.22, metalness: 0.05
+      });
+      const signBezelMat = new THREE.MeshStandardMaterial({ color: 0xf0eef2, roughness: 0.28, metalness: 0.72 });
+      const signFront = new THREE.Mesh(new THREE.PlaneGeometry(BOX_W - 0.4, 0.44), signMat);
+      signFront.position.set(0, BOX_H + 0.28, BOX_D / 2 + 0.195);
+      scene.add(signFront);
+      const signFrontFrame = new THREE.Mesh(new THREE.BoxGeometry(BOX_W - 0.30, 0.50, 0.04), signBezelMat);
+      signFrontFrame.position.set(0, BOX_H + 0.28, BOX_D / 2 + 0.17);
+      scene.add(signFrontFrame);
+
+      // ============================================================
+      // 6B. SELECTABLE 3D MACHINE STYLES / CABINET THEMES
+      // ============================================================
+      const MACHINE_STYLES = {
+        pink: {
+          bodyBg: "radial-gradient(circle at 22% 14%, #563248 0%, #2a1824 55%, #160c13 100%)",
+          sceneBg: 0x2c202a, fog: 0x2c202a, ground: 0x1b151a,
+          metal: 0xd9829a, metalRough: 0.36, metalness: 0.24,
+          trim: 0xc2657f, trimRough: 0.40, trimMetal: 0.28,
+          chrome: 0xe6e6ec, chromeRough: 0.18, chromeMetal: 0.96,
+          rubber: 0xc94065, led: 0xfff5e4,
+          bezel: 0xf0eef2, floorTint: 0xffffff,
+          signBg: "#dc7b95", signGlow: "#ffd1e0", signTextColor: "#ffffff", signText: "GACHA 9999",
+          keyColor: 0xfff1dc, keyInt: 1.05,
+          backColor: 0xffb8cf, rimColor: 0xaad0ff,
+          innerColor: 0xffeed6, innerInt: 0.48,
+          hemiSky: 0xffeede, hemiGround: 0x24191e,
+          btnActive: "style-btn px-2 py-1 rounded-lg font-semibold bg-pink-500/90 text-white transition cursor-pointer"
+        },
+        cyber: {
+          bodyBg: "radial-gradient(circle at 22% 14%, #102a49 0%, #091426 55%, #040812 100%)",
+          sceneBg: 0x0b1528, fog: 0x0b1528, ground: 0x060b14,
+          metal: 0x1e293b, metalRough: 0.28, metalness: 0.65,
+          trim: 0x0f172a, trimRough: 0.30, trimMetal: 0.72,
+          chrome: 0x38bdf8, chromeRough: 0.16, chromeMetal: 0.92,
+          rubber: 0xe11d48, led: 0x22d3ee,
+          bezel: 0x7dd3fc, floorTint: 0xc7d2fe,
+          signBg: "#0f172a", signGlow: "#22d3ee", signTextColor: "#67e8f9", signText: "CYBER GACHA",
+          keyColor: 0xe0f2fe, keyInt: 1.0,
+          backColor: 0xe879f9, rimColor: 0x38bdf8,
+          innerColor: 0x67e8f9, innerInt: 0.60,
+          hemiSky: 0xcffafe, hemiGround: 0x0f172a,
+          btnActive: "style-btn px-2 py-1 rounded-lg font-semibold bg-cyan-500/90 text-white transition cursor-pointer"
+        },
+        matcha: {
+          bodyBg: "radial-gradient(circle at 22% 14%, #3c4f3d 0%, #222e23 55%, #121a13 100%)",
+          sceneBg: 0x263127, fog: 0x263127, ground: 0x192019,
+          metal: 0x8ea682, metalRough: 0.56, metalness: 0.08,
+          trim: 0xc79f72, trimRough: 0.60, trimMetal: 0.06,
+          chrome: 0xe7dfd1, chromeRough: 0.24, chromeMetal: 0.85,
+          rubber: 0x5c7c57, led: 0xfef3c7,
+          bezel: 0xe9dfc8, floorTint: 0xfefce8,
+          signBg: "#6b8a63", signGlow: "#fef08a", signTextColor: "#fffbeb", signText: "CAFE GACHA",
+          keyColor: 0xfff8e7, keyInt: 1.08,
+          backColor: 0xffe4b5, rimColor: 0xd9f99d,
+          innerColor: 0xfef9c3, innerInt: 0.52,
+          hemiSky: 0xfffbeb, hemiGround: 0x232d23,
+          btnActive: "style-btn px-2 py-1 rounded-lg font-semibold bg-emerald-600/90 text-white transition cursor-pointer"
+        },
+        gold: {
+          bodyBg: "radial-gradient(circle at 22% 14%, #3b301c 0%, #1d170f 55%, #0c0a07 100%)",
+          sceneBg: 0x1f1a13, fog: 0x1f1a13, ground: 0x120f0b,
+          metal: 0x23201d, metalRough: 0.30, metalness: 0.55,
+          trim: 0xd4af37, trimRough: 0.26, trimMetal: 0.88,
+          chrome: 0xf3d478, chromeRough: 0.16, chromeMetal: 0.96,
+          rubber: 0x991b1b, led: 0xfde68a,
+          bezel: 0xf5d77f, floorTint: 0xfaf0d7,
+          signBg: "#1c1917", signGlow: "#facc15", signTextColor: "#fde68a", signText: "ROYAL GACHA",
+          keyColor: 0xfff4d6, keyInt: 1.12,
+          backColor: 0xfcd34d, rimColor: 0xfef08a,
+          innerColor: 0xfde68a, innerInt: 0.55,
+          hemiSky: 0xfef3c7, hemiGround: 0x1c1917,
+          btnActive: "style-btn px-2 py-1 rounded-lg font-semibold bg-amber-500/90 text-white transition cursor-pointer"
+        }
+      };
+
+      const styleButtons = Array.from(document.querySelectorAll(".style-btn"));
+      function applyMachineStyle(styleKey, save = true) {
+        const cfg = MACHINE_STYLES[styleKey] || MACHINE_STYLES.pink;
+        state.machineStyle = MACHINE_STYLES[styleKey] ? styleKey : "pink";
+
+        document.body.style.background = cfg.bodyBg;
+        scene.background.setHex(cfg.sceneBg);
+        scene.fog.color.setHex(cfg.fog);
+        studioGround.material.color.setHex(cfg.ground);
+
+        pinkMetalMat.color.setHex(cfg.metal);
+        pinkMetalMat.roughness = cfg.metalRough;
+        pinkMetalMat.metalness = cfg.metalness;
+
+        pinkTrimMat.color.setHex(cfg.trim);
+        pinkTrimMat.roughness = cfg.trimRough;
+        pinkTrimMat.metalness = cfg.trimMetal;
+
+        chromeMat.color.setHex(cfg.chrome);
+        chromeMat.roughness = cfg.chromeRough;
+        chromeMat.metalness = cfg.chromeMetal;
+
+        darkRubberMat.color.setHex(cfg.rubber);
+        ledTubeMat.color.setHex(cfg.led);
+        signBezelMat.color.setHex(cfg.bezel);
+        floorMesh.material.color.setHex(cfg.floorTint);
+
+        keyLight.color.setHex(cfg.keyColor);
+        keyLight.intensity = cfg.keyInt;
+        backFillLight.color.setHex(cfg.backColor);
+        rimLight.color.setHex(cfg.rimColor);
+        innerLightTop.color.setHex(cfg.innerColor);
+        innerLightTop.intensity = cfg.innerInt;
+        hemiLight.color.setHex(cfg.hemiSky);
+        hemiLight.groundColor.setHex(cfg.hemiGround);
+
+        // Redraw marquee sign canvas texture for the selected machine style
+        sctx.clearRect(0, 0, 512, 128);
+        sctx.fillStyle = cfg.signBg;
+        sctx.fillRect(0, 0, 512, 128);
+        sctx.shadowColor = cfg.signGlow;
+        sctx.shadowBlur = 22;
+        sctx.fillStyle = cfg.signTextColor;
+        sctx.font = "900 60px Inter, sans-serif";
+        sctx.textAlign = "center";
+        sctx.textBaseline = "middle";
+        sctx.fillText(cfg.signText, 256, 66);
+        signTex.needsUpdate = true;
+
+        styleButtons.forEach(btn => {
+          const active = btn.dataset.style === state.machineStyle;
+          btn.className = active
+            ? cfg.btnActive
+            : "style-btn px-2 py-1 rounded-lg font-semibold text-pink-100/80 hover:text-white transition cursor-pointer";
+        });
+
+        if (save) persistState();
+      }
+
+      styleButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+          audio.unlock();
+          audio.coin();
+          applyMachineStyle(btn.dataset.style, true);
+        });
+      });
+      const signBack = new THREE.Mesh(new THREE.PlaneGeometry(BOX_W - 0.4, 0.44), signMat);
+      signBack.position.set(0, BOX_H + 0.28, -BOX_D / 2 - 0.195);
+      signBack.rotation.y = Math.PI;
+      scene.add(signBack);
+      const signBackFrame = new THREE.Mesh(new THREE.BoxGeometry(BOX_W - 0.30, 0.50, 0.04), signBezelMat);
+      signBackFrame.position.set(0, BOX_H + 0.28, -BOX_D / 2 - 0.17);
+      scene.add(signBackFrame);
+
+      // Front-Left PRIZE DROP CHUTE
+      const chuteFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(CHUTE_SIZE, 0.06, CHUTE_SIZE),
+        new THREE.MeshStandardMaterial({ color: 0x181214, roughness: 0.9 })
+      );
+      chuteFloor.position.set(CHUTE_X, 0.02, CHUTE_Z);
+      scene.add(chuteFloor);
+
+      const dropCanvas = document.createElement("canvas");
+      dropCanvas.width = 256; dropCanvas.height = 128;
+      const dctx = dropCanvas.getContext("2d");
+      dctx.fillStyle = "#2b2025"; dctx.fillRect(0, 0, 256, 128);
+      dctx.strokeStyle = "#f4a7bc"; dctx.lineWidth = 6; dctx.strokeRect(8, 8, 240, 112);
+      dctx.fillStyle = "#ffd8e4"; dctx.font = "bold 36px Inter, sans-serif";
+      dctx.textAlign = "center"; dctx.textBaseline = "middle";
+      dctx.fillText("PRIZE", 128, 52);
+      dctx.font = "bold 28px Noto Sans SC, sans-serif";
+      dctx.fillText("出货口 ▼", 128, 92);
+
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: 0xf5dce4, transparent: true, opacity: 0.24,
+        roughness: 0.18, metalness: 0.05, envMapIntensity: 0.45,
+        depthWrite: false, side: THREE.FrontSide
+      });
+      const chuteWallRight = new THREE.Mesh(new THREE.BoxGeometry(0.06, CHUTE_WALL_H, CHUTE_SIZE), wallMat);
+      chuteWallRight.position.set(CHUTE_X + CHUTE_SIZE / 2, CHUTE_WALL_H / 2, CHUTE_Z);
+      chuteWallRight.renderOrder = 2;
+      scene.add(chuteWallRight);
+
+      const chuteWallBack = new THREE.Mesh(new THREE.BoxGeometry(CHUTE_SIZE, CHUTE_WALL_H, 0.06), wallMat);
+      chuteWallBack.position.set(CHUTE_X, CHUTE_WALL_H / 2, CHUTE_Z - CHUTE_SIZE / 2);
+      chuteWallBack.renderOrder = 2;
+      scene.add(chuteWallBack);
+
+      const chuteFrontSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(CHUTE_SIZE - 0.1, 0.48),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dropCanvas) })
+      );
+      chuteFrontSign.position.set(CHUTE_X, 0.28, CHUTE_Z + CHUTE_SIZE / 2 - 0.04);
+      scene.add(chuteFrontSign);
+
+      // Overhead X/Z Gantry & Articulated 3D 3-Prong Claw (ZERO laser hints!)
+      const sideRailGeo = new THREE.CylinderGeometry(0.042, 0.042, BOX_D - 0.12, 12);
+      sideRailGeo.rotateX(Math.PI / 2);
+      [-BOX_W / 2 + 0.16, BOX_W / 2 - 0.16].forEach(rx => {
+        const rail = new THREE.Mesh(sideRailGeo, chromeMat);
+        rail.position.set(rx, RAIL_Y + 0.08, 0);
+        scene.add(rail);
+      });
+
+      const bridgeGroup = new THREE.Group();
+      bridgeGroup.position.set(0, RAIL_Y, state.clawZ);
+      const bridgeBar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, BOX_W - 0.24, 16), chromeMat);
+      bridgeBar.rotation.z = Math.PI / 2;
+      bridgeBar.castShadow = true;
+      bridgeGroup.add(bridgeBar);
+      // Gantry roller brackets on both ends
+      const rollerMat = new THREE.MeshStandardMaterial({ color: 0x353034, roughness: 0.4, metalness: 0.78 });
+      [-BOX_W / 2 + 0.16, BOX_W / 2 - 0.16].forEach(bx => {
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.22), rollerMat);
+        bracket.position.set(bx, 0.04, 0);
+        bridgeGroup.add(bracket);
+      });
+      scene.add(bridgeGroup);
+
+      const carriage = new THREE.Group();
+      const carriageBody = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.22, 0.38), chromeMat);
+      carriageBody.castShadow = true;
+      carriage.add(carriageBody);
+      // Underside winch motor guide housing (matching real arcade gantry)
+      const winchHousing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.10, 0.09, 0.14, 16),
+        new THREE.MeshStandardMaterial({ color: 0x3b3538, metalness: 0.72, roughness: 0.35 })
+      );
+      winchHousing.position.set(0, -0.14, 0);
+      carriage.add(winchHousing);
+      carriage.position.set(state.clawX, RAIL_Y, state.clawZ);
+      scene.add(carriage);
+
+      const cableMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.014, 0.014, 1, 12),
+        new THREE.MeshStandardMaterial({ color: 0x6c6669, metalness: 0.94, roughness: 0.20, envMapIntensity: 1.3 })
+      );
+      cableMesh.castShadow = true;
+      scene.add(cableMesh);
+
+      // Coiled black spiral power cord hanging loosely on the left side (like a real crane!)
+      const coilMat = new THREE.MeshStandardMaterial({ color: 0x1e1b1d, roughness: 0.52, metalness: 0.15 });
+      const coilGeo = new THREE.BufferGeometry();
+      const coilMesh = new THREE.Mesh(coilGeo, coilMat);
+      scene.add(coilMesh);
+      function updateCoilCord(topPos, botPos) {
+        const pts = [];
+        const turns = 11;
+        const steps = 68;
+        const dist = topPos.distanceTo(botPos);
+        const radius = Math.max(0.032, Math.min(0.068, 0.088 - dist * 0.018));
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const bx = topPos.x + (botPos.x - topPos.x) * t;
+          const by = topPos.y + (botPos.y - topPos.y) * t;
+          const bz = topPos.z + (botPos.z - topPos.z) * t;
+          const ang = t * Math.PI * 2 * turns;
+          const env = Math.sin(t * Math.PI); // Taper cleanly into both ends
+          const bow = -0.09 * env; // Gentle natural droop away from the center cable
+          pts.push(new THREE.Vector3(
+            bx + bow + Math.cos(ang) * radius * (0.35 + 0.65 * env),
+            by,
+            bz + Math.sin(ang) * radius * (0.35 + 0.65 * env)
+          ));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const nextGeo = new THREE.TubeGeometry(curve, 64, 0.011, 6, false);
+        coilMesh.geometry.dispose();
+        coilMesh.geometry = nextGeo;
+      }
+
+      // Visible U-shackle / swivel hook ring right at the swinging joint (blue arrow in diagram!)
+      const swivelMat = new THREE.MeshStandardMaterial({ color: 0xd93848, metalness: 0.65, roughness: 0.28 });
+      const swivelRing = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.014, 10, 20), swivelMat);
+      const swivelPin = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 10), chromeMat);
+      swivelPin.rotation.z = Math.PI / 2;
+      swivelPin.position.y = -0.03;
+      const swivelGroup = new THREE.Group();
+      swivelGroup.add(swivelRing);
+      swivelGroup.add(swivelPin);
+      scene.add(swivelGroup);
+
+      const clawPivot = new THREE.Group();
+      // Authentic arcade green-anodized & brushed-steel solenoid claw (modeled after real crane claw!)
+      const clawGreenMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0b7a38, metalness: 0.62, roughness: 0.24, clearcoat: 0.65, clearcoatRoughness: 0.18, envMapIntensity: 1.05
+      });
+      const clawSteelMat = new THREE.MeshStandardMaterial({
+        color: 0xe8eaef, bumpMap: brushedBump, bumpScale: 0.005, metalness: 0.96, roughness: 0.18, envMapIntensity: 1.25
+      });
+      const rivetMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f8, metalness: 0.95, roughness: 0.15 });
+
+      // Upper steel shock-absorber shaft + real helical compression spring (compresses physically on impact!)
+      const springShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.20, 12), clawSteelMat);
+      springShaft.position.y = 0.08;
+      clawPivot.add(springShaft);
+
+      const springGroup = new THREE.Group();
+      springGroup.position.y = 0.01;
+      {
+        const sPts = [];
+        for (let i = 0; i <= 48; i++) {
+          const t = i / 48;
+          const a = t * Math.PI * 2 * 6.5;
+          sPts.push(new THREE.Vector3(Math.cos(a) * 0.044, t * 0.13, Math.sin(a) * 0.044));
+        }
+        const sCurve = new THREE.CatmullRomCurve3(sPts);
+        const sMesh = new THREE.Mesh(new THREE.TubeGeometry(sCurve, 56, 0.0085, 6, false), clawSteelMat);
+        springGroup.add(sMesh);
+      }
+      clawPivot.add(springGroup);
+
+      // Stepped green anodized top cap + flanged locking rings
+      const topFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.048, 24), clawGreenMat);
+      topFlange.position.y = -0.01;
+      topFlange.castShadow = true;
+      clawPivot.add(topFlange);
+
+      const upperGreenBody = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.102, 0.072, 24), clawGreenMat);
+      upperGreenBody.position.y = -0.068;
+      upperGreenBody.castShadow = true;
+      clawPivot.add(upperGreenBody);
+
+      // Brushed silver solenoid center band
+      const midSilverBand = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.106, 0.078, 24), clawSteelMat);
+      midSilverBand.position.y = -0.14;
+      midSilverBand.castShadow = true;
+      clawPivot.add(midSilverBand);
+
+      // Lower stepped green guide collar
+      const lowerGreenCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.082, 0.068, 24), clawGreenMat);
+      lowerGreenCollar.position.y = -0.21;
+      lowerGreenCollar.castShadow = true;
+      clawPivot.add(lowerGreenCollar);
+
+      // Lower steel spider yoke hub
+      const lowerYoke = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.068, 0.052, 18), clawSteelMat);
+      lowerYoke.position.y = -0.265;
+      clawPivot.add(lowerYoke);
+
+      // 3-prong articulated dual-link claw arms with green anodized bars, silver rivets & curved steel crescent fingers
+      const crescentCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.02, -0.02, 0),
+        new THREE.Vector3(0.125, -0.13, 0),
+        new THREE.Vector3(0.145, -0.28, 0),
+        new THREE.Vector3(0.085, -0.40, 0),
+        new THREE.Vector3(0.015, -0.445, 0)
+      ]);
+      const crescentGeo = new THREE.TubeGeometry(crescentCurve, 22, 0.0185, 8, false);
+      const rivetGeo = new THREE.CylinderGeometry(0.010, 0.010, 0.054, 10);
+      rivetGeo.rotateX(Math.PI / 2);
+
+      const prongs = [];
+      for (let i = 0; i < 3; i++) {
+        const armHolder = new THREE.Group();
+        armHolder.rotation.y = (i * Math.PI * 2) / 3;
+        armHolder.position.set(0, -0.145, 0);
+
+        const hinge = new THREE.Group();
+        hinge.position.set(0.095, 0, 0);
+
+        // Machined green anodized outer linkage bar with twin silver rivets
+        const linkBar = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.21, 0.042), clawGreenMat);
+        linkBar.position.set(0.058, -0.085, 0);
+        linkBar.rotation.z = 0.48;
+        linkBar.castShadow = true;
+        hinge.add(linkBar);
+
+        const rivetTop = new THREE.Mesh(rivetGeo, rivetMat);
+        rivetTop.position.set(0.018, -0.01, 0);
+        hinge.add(rivetTop);
+
+        const rivetBot = new THREE.Mesh(rivetGeo, rivetMat);
+        rivetBot.position.set(0.095, -0.155, 0);
+        hinge.add(rivetBot);
+
+        // Lower silver pivot bracket linking back to center yoke
+        const innerStrut = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.14, 0.028), clawSteelMat);
+        innerStrut.position.set(0.032, -0.135, 0);
+        innerStrut.rotation.z = -0.62;
+        hinge.add(innerStrut);
+
+        // Curved stainless-steel crescent finger
+        const finger = new THREE.Mesh(crescentGeo, clawSteelMat);
+        finger.castShadow = true;
+        finger.position.set(0.01, -0.04, 0);
+        hinge.add(finger);
+
+        // Matte knurled rubber grip tip right at the inward pinch point
+        const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.055, 12), darkRubberMat);
+        tip.castShadow = true;
+        tip.position.set(0.028, -0.478, 0);
+        tip.rotation.z = -1.08;
+        hinge.add(tip);
+
+        armHolder.add(hinge);
+        clawPivot.add(armHolder);
+        prongs.push(hinge);
+      }
+      scene.add(clawPivot);
+
+      // ============================================================
+      // 7. SPAWN TRUE 360° 3D SCULPTED PLUSH PILE
+      // ============================================================
+      const shadowDiscGeo = new THREE.CircleGeometry(0.32, 20);
+      shadowDiscGeo.rotateX(-Math.PI / 2);
+
+
+      function clearToys() {
+        state.toys.forEach(t => {
+          scene.remove(t.group);
+          scene.remove(t.shadowMesh);
+        });
+        state.toys = [];
+      }
+
+      function createGachaEntity(numberVal, x, startY, z, dropFromCeiling = false) {
+        const def = GACHA_DEF;
+        const group = sculptGacha(numberVal);
+        group.traverse(obj => {
+          if (obj.isMesh) {
+            obj.castShadow = !obj.material.transparent;
+            obj.receiveShadow = true;
+          }
+        });
+        const yaw = (Math.random() - 0.5) * 1.4;
+        group.position.set(x, startY, z);
+        scene.add(group);
+
+        const shadowMesh = new THREE.Mesh(
+          shadowDiscGeo,
+          new THREE.MeshBasicMaterial({ map: softShadowTex, transparent: true, opacity: 0.52, depthWrite: false })
+        );
+        shadowMesh.position.set(x, 0.015, z);
+        shadowMesh.scale.set(def.radius * 2.1, 1, def.radius * 1.9);
+        scene.add(shadowMesh);
+
+        const numStr = formatGachaNum(numberVal);
+        state.toys.push({
+          id: "gacha",
+          number: numberVal,
+          numberStr: numStr,
+          name: `扭蛋 #${numStr}`,
+          rarity: def.rarity,
+          rarityClass: def.rarityClass,
+          desc: def.desc,
+          radius: def.radius,
+          height: def.height,
+          mass: def.mass,
+          bounce: def.bounce,
+          src: "",
+          emoji: "🔮",
+          isBox: true,
+          isGacha: true,
+          gachaColorHex: group.userData.gachaColorHex || "#a78bfa",
+          x, y: startY, z,
+          yaw,
+          vx: (Math.random() - 0.5) * (dropFromCeiling ? 0.35 : 0.02),
+          vy: dropFromCeiling ? -0.4 : 0,
+          vz: (Math.random() - 0.5) * (dropFromCeiling ? 0.35 : 0.02),
+          tiltX: Math.random() < 0.35 ? (Math.random() < 0.5 ? 1.38 : -1.38) : (Math.random() - 0.5) * 0.42,
+          tiltZ: Math.random() < 0.30 ? (Math.random() < 0.5 ? 1.32 : -1.32) : (Math.random() - 0.5) * 0.38,
+          vtiltX: 0, vtiltZ: 0,
+          squash: 1.0, squashVel: 0,
+          grabOX: 0, grabOY: 0, grabOZ: 0, grabPart: "",
+          dangleVX: 0, dangleVZ: 0, baseTiltX: 0, baseTiltZ: 0,
+          pressureLoad: 0, wedgedCount: 0,
+          group, shadowMesh, state: "PILE"
+        });
+      }
+
+      function spawnToyPile(dropFromCeiling = false) {
+        clearToys();
+        const numbers = drawUniqueNumbers(INITIAL_PILE_COUNT);
+        numbers.forEach(numVal => {
+          let x = 0.4, z = 0;
+          for (let tries = 0; tries < 32; tries++) {
+            const cx = (Math.random() * (BOX_W - 0.92)) - (BOX_W - 0.92) / 2;
+            const cz = (Math.random() * (BOX_D - 0.92)) - (BOX_D - 0.92) / 2;
+            if (cx < CHUTE_X + CHUTE_SIZE / 2 + 0.34 && cz > CHUTE_Z - CHUTE_SIZE / 2 - 0.34) continue;
+            x = cx; z = cz; break;
+          }
+          const startY = dropFromCeiling
+            ? (1.65 + Math.random() * 0.85)
+            : (GACHA_DEF.height * 0.45);
+          createGachaEntity(numVal, x, startY, z, dropFromCeiling);
+        });
+        return numbers.length;
+      }
+
+      function spawnExtraGacha(count = RESTOCK_BATCH_COUNT) {
+        const numbers = drawUniqueNumbers(count);
+        numbers.forEach((numVal, idx) => {
+          let x = 0.4, z = 0, bestTopY = Infinity;
+          for (let tries = 0; tries < 24; tries++) {
+            const cx = (Math.random() * (BOX_W - 0.92)) - (BOX_W - 0.92) / 2;
+            const cz = (Math.random() * (BOX_D - 0.92)) - (BOX_D - 0.92) / 2;
+            if (cx < CHUTE_X + CHUTE_SIZE / 2 + 0.36 && cz > CHUTE_Z - CHUTE_SIZE / 2 - 0.36) continue;
+            let localTop = 0;
+            for (let k = 0; k < state.toys.length; k++) {
+              const o = state.toys[k];
+              if (o.state === "PILE" && Math.hypot(o.x - cx, o.z - cz) < 0.62) {
+                const top = o.y + o.height * 0.42;
+                if (top > localTop) localTop = top;
+              }
+            }
+            if (localTop < bestTopY) {
+              bestTopY = localTop;
+              x = cx; z = cz;
+            }
+          }
+          if (!Number.isFinite(bestTopY)) bestTopY = 0;
+          const startY = Math.max(1.05, Math.min(RAIL_Y - 0.56, bestTopY + GACHA_DEF.height * 0.55 + 0.18 + (idx % 2) * 0.16));
+          createGachaEntity(numVal, x, startY, z, true);
+        });
+        return numbers.length;
+      }
+      // ============================================================
+      // 8. REAL 3D SOFT-BODY PHYSICS (GRAVITY, BOUNCE, PRESSURE, WEDGING)
+      // ============================================================
+      function wakeToy(t, timer = 0.0) {
+        if (!t) return;
+        t.asleep = false;
+        t.sleepTimer = 0;
+        if (timer > 0) t.avalancheTimer = Math.max(t.avalancheTimer || 0, timer);
+      }
+
+      // Smooth continuous vertical half-height (NO discontinuous standing/lying jump = ZERO jitter!)
+      function toyHalfH(t) {
+        const sx = Math.min(1, Math.hypot(Math.sin(t.tiltX || 0), Math.sin(t.tiltZ || 0)));
+        const standH = t.height * 0.39;
+        const lieH = t.radius * 0.80;
+        return standH * (1 - sx) + lieH * sx;
+      }
+
+      function stepToyPhysics(dt) {
+        const gravity = -14.2;
+        const active = state.toys.filter(t => t.state === "PILE");
+        const chuteRight = CHUTE_X + CHUTE_SIZE / 2;
+        const chuteBack = CHUTE_Z - CHUTE_SIZE / 2;
+
+        // 1. Update timers & integrate only AWAKE toys
+        for (let i = 0; i < active.length; i++) {
+          const t = active[i];
+          t.pressureLoad = 0;
+          t.wedgedCount = 0;
+          t.hasSupport = false;
+          if (t.avalancheTimer > 0) {
+            t.avalancheTimer = Math.max(0, t.avalancheTimer - dt);
+            t.asleep = false;
+            t.sleepTimer = 0;
+          }
+          if (t.asleep) continue;
+
+          t.vy += gravity * dt;
+          t.x += t.vx * dt;
+          t.y += t.vy * dt;
+          t.z += t.vz * dt;
+          t.tiltX += t.vtiltX * dt;
+          t.tiltZ += t.vtiltZ * dt;
+
+          // Slower angular damping while actively tumbling/collapsing so topples look heavy & real
+          const angDamp = t.avalancheTimer > 0 ? 0.91 : 0.78;
+          t.vtiltX *= angDamp;
+          t.vtiltZ *= angDamp;
+
+          const minY = toyHalfH(t);
+          if (t.y <= minY) {
+            const impact = -t.vy;
+            t.y = minY;
+            t.hasSupport = true;
+            if (impact > 1.55) {
+              t.vy = impact * t.bounce * 0.36;
+              t.squash = t.isBox ? 1.0 : Math.max(0.94, 1 - Math.min(0.06, impact * 0.012));
+              t.squashVel = 0;
+              t.vx *= 0.64; t.vz *= 0.64;
+              t.vtiltX += (Math.random() - 0.5) * Math.min(1.2, impact * 0.18);
+              t.vtiltZ += (Math.random() - 0.5) * Math.min(1.2, impact * 0.18);
+              audio.bounce(Math.min(0.8, impact / 4.2));
+            } else {
+              t.vy = 0;
+              if (t.isGacha) {
+                const rollDrag = t.avalancheTimer > 0 ? 0.96 : 0.92;
+                t.vx *= rollDrag; t.vz *= rollDrag;
+                const invR = 1 / Math.max(0.16, t.radius);
+                t.tiltX += t.vz * invR * dt * 1.15;
+                t.tiltZ -= t.vx * invR * dt * 1.15;
+                if (Math.hypot(t.vx, t.vz) < 0.025) { t.vx = 0; t.vz = 0; }
+              } else {
+                const floorDrag = t.avalancheTimer > 0 ? 0.86 : 0.60;
+                t.vx *= floorDrag; t.vz *= floorDrag;
+                if (t.avalancheTimer <= 0 && Math.hypot(t.vx, t.vz) < 0.04) { t.vx = 0; t.vz = 0; }
+              }
+              if (t.avalancheTimer <= 0 && Math.abs(t.vtiltX) < 0.05) t.vtiltX = 0;
+              if (t.avalancheTimer <= 0 && Math.abs(t.vtiltZ) < 0.05) t.vtiltZ = 0;
+              // Gently settle into either flat-lying or upright rest when no longer collapsing
+              if (t.avalancheTimer <= 0) {
+                if (Math.abs(t.tiltX) > 0.72) t.tiltX += (Math.sign(t.tiltX) * 1.48 - t.tiltX) * 0.08;
+                else t.tiltX *= 0.985;
+                if (Math.abs(t.tiltZ) > 0.72) t.tiltZ += (Math.sign(t.tiltZ) * 1.42 - t.tiltZ) * 0.08;
+                else t.tiltZ *= 0.985;
+              }
+            }
+          }
+
+          const minX = -BOX_W / 2 + t.radius + 0.05;
+          const maxX =  BOX_W / 2 - t.radius - 0.05;
+          const minZ = -BOX_D / 2 + t.radius + 0.05;
+          const maxZ =  BOX_D / 2 - t.radius - 0.05;
+          if (t.x < minX) { t.x = minX; t.vx = Math.abs(t.vx) * 0.35; }
+          if (t.x > maxX) { t.x = maxX; t.vx = -Math.abs(t.vx) * 0.35; }
+          if (t.z < minZ) { t.z = minZ; t.vz = Math.abs(t.vz) * 0.35; }
+          if (t.z > maxZ) { t.z = maxZ; t.vz = -Math.abs(t.vz) * 0.35; }
+
+          // Chute opening win check
+          const insideChuteXZ = t.x < chuteRight - 0.08 && t.z > chuteBack + 0.08;
+          if (insideChuteXZ && t.y >= CHUTE_WALL_H * 0.65) {
+            t.state = "CHUTE_DROP";
+            t.vy = Math.min(t.vy, -0.35);
+            showToast(`哇塞！把「${t.name}」甩进出货口了！`);
+            continue;
+          }
+          // Chute acrylic divider wall collision
+          const effR = t.isBox
+            ? Math.max(t.radius + 0.05, (Math.abs(Math.sin(t.tiltX)) + Math.abs(Math.sin(t.tiltZ))) * t.height * 0.26 + t.radius)
+            : t.radius + 0.03;
+          if (t.y < CHUTE_WALL_H + toyHalfH(t) && t.x < chuteRight + effR && t.z > chuteBack - effR) {
+            const dxWall = (chuteRight + effR) - t.x;
+            const dzWall = t.z - (chuteBack - effR);
+            if (dxWall < dzWall) {
+              t.x = chuteRight + effR;
+              if (t.vx < -0.18) { t.vx = -t.vx * 0.22; t.vtiltZ = Math.max(-2.5, t.vtiltZ - 0.32); }
+              else if (t.vx < 0) t.vx = 0;
+            } else {
+              t.z = chuteBack - effR;
+              if (t.vz > 0.18) { t.vz = -t.vz * 0.22; t.vtiltX = Math.max(-2.5, Math.min(2.5, t.vtiltX + 0.32)); }
+              else if (t.vz > 0) t.vz = 0;
+            }
+          }
+        }
+
+        // Remove any toys that just dropped into chute from active list for pair solver
+        const pile = active.filter(t => t.state === "PILE");
+        // Bottom-to-top Gauss-Seidel ordering
+        pile.sort((u, v) => u.y - v.y);
+
+        // 2. Pairwise collision + stacking + cascading avalanche propagation
+        const pairPasses = pile.length > 36 ? 2 : 3;
+        for (let pass = 0; pass < pairPasses; pass++) {
+          for (let i = 0; i < pile.length; i++) {
+            const a = pile[i];
+            const hA = toyHalfH(a);
+            for (let j = i + 1; j < pile.length; j++) {
+              const b = pile[j];
+              // Skip pair if both toys are genuinely asleep! (Zero idle buzzing/jitter!)
+              if (a.asleep && b.asleep) {
+                if (pass === 0) {
+                  const dxS = b.x - a.x, dzS = b.z - a.z, dyS = b.y - a.y;
+                  if (dyS < hA + toyHalfH(b) + 0.04 && Math.hypot(dxS, dzS) < (a.radius + b.radius) * 0.72) {
+                    b.hasSupport = true;
+                    a.pressureLoad += b.mass;
+                  }
+                }
+                continue;
+              }
+              const hB = toyHalfH(b);
+              const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+              const minVert = hA + hB;
+              if (dy >= minVert) continue;
+              const minHoriz = (a.radius + b.radius) * 0.74;
+              const distXZ = Math.hypot(dx, dz);
+
+              if (distXZ < minHoriz && Math.abs(dy) < minVert) {
+                const horizOverlap = minHoriz - distXZ;
+                const vertOverlap = minVert - Math.abs(dy);
+                const detAngle = ((i * 73 + j * 37) % 360) * (Math.PI / 180);
+                const nx = distXZ > 0.002 ? dx / distXZ : Math.cos(detAngle);
+                const nz = distXZ > 0.002 ? dz / distXZ : Math.sin(detAngle);
+
+                // Only wake a sleeping neighbor on a REAL impact or active collapse (stops boiling-soup jitter!)
+                const aSpd = Math.hypot(a.vx, a.vy, a.vz);
+                const bSpd = Math.hypot(b.vx, b.vy, b.vz);
+                if (a.asleep && (bSpd > 0.68 || b.avalancheTimer > 0.55)) {
+                  wakeToy(a, b.avalancheTimer > 0.55 ? 0.55 : 0);
+                }
+                if (b.asleep && (aSpd > 0.68 || a.avalancheTimer > 0.55)) {
+                  wakeToy(b, a.avalancheTimer > 0.55 ? 0.78 : 0);
+                  if (pass === 0 && dy > 0.08) {
+                    // Domino collapse: when lower toy A moves/slumps, upper toy B tips toward A's motion!
+                    b.vx += a.vx * 0.35 - nx * 0.32;
+                    b.vz += a.vz * 0.35 - nz * 0.32;
+                    b.vtiltZ = Math.max(-5.2, Math.min(5.2, b.vtiltZ - nx * 2.4));
+                    b.vtiltX = Math.max(-5.2, Math.min(5.2, b.vtiltX + nz * 2.4));
+                  }
+                }
+
+                // Vertical stacking check
+                if (dy > hA * 0.32 && distXZ < minHoriz * 0.62 && vertOverlap < horizOverlap * 1.38) {
+                  // Only push upper toy upward — never lift lower toy into mid-air
+                  if (!b.asleep) {
+                    if (vertOverlap > 0.008) b.y += Math.min(0.08, vertOverlap * 0.45);
+                  }
+                  b.hasSupport = true;
+                  if (pass === 0) a.pressureLoad += b.mass;
+                  if (b.vy < 0 && !b.asleep) {
+                    b.vy = Math.abs(b.vy) > 1.4 && pass === 0 ? Math.min(1.0, -b.vy * 0.15) : 0;
+                  }
+                  const cascading = (b.avalancheTimer > 0 || a.avalancheTimer > 0);
+                  if (!b.asleep && cascading && distXZ > minHoriz * 0.18) {
+                    const slide = 1.65 * dt;
+                    b.x += nx * slide;
+                    b.z += nz * slide;
+                    if (pass === 0) {
+                      b.vx += nx * 1.05 * dt;
+                      b.vz += nz * 1.05 * dt;
+                      b.vtiltZ = Math.max(-5.0, Math.min(5.0, b.vtiltZ - nx * 4.2 * dt));
+                      b.vtiltX = Math.max(-5.0, Math.min(5.0, b.vtiltX + nz * 4.2 * dt));
+                    }
+                  } else if (!b.asleep) {
+                    // Static friction holds settled upper toys dead-still
+                    const sDrag = cascading ? 0.90 : 0.68;
+                    b.vx *= sDrag; b.vz *= sDrag;
+                  }
+                } else {
+                  const totalMass = a.mass + b.mass;
+                  const rA = a.asleep ? 0 : b.mass / totalMass;
+                  const rB = b.asleep ? 0 : a.mass / totalMass;
+                  const sep = Math.min(0.06, horizOverlap * 0.34);
+                  if (rA > 0) { a.x -= nx * sep * rA; a.z -= nz * sep * rA; }
+                  if (rB > 0) { b.x += nx * sep * rB; b.z += nz * sep * rB; }
+                  if (pass === 0 && horizOverlap > 0.04) { a.wedgedCount += 1; b.wedgedCount += 1; }
+                  const relV = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+                  if (relV < -0.06) {
+                    const imp = -relV * 0.26;
+                    if (rA > 0) { a.vx -= nx * imp * rA; a.vz -= nz * imp * rA; }
+                    if (rB > 0) { b.vx += nx * imp * rB; b.vz += nz * imp * rB; }
+                  } else {
+                    if (!a.asleep) { a.vx *= 0.88; a.vz *= 0.88; }
+                    if (!b.asleep) { b.vx *= 0.88; b.vz *= 0.88; }
+                  }
+                }
+              }
+            }
+          }
+
+          // Re-clamp awake toys cleanly inside cabinet walls, floor & ceiling after each pass
+          for (let i = 0; i < pile.length; i++) {
+            const t = pile[i];
+            if (t.asleep) continue;
+            const ht = toyHalfH(t);
+            const minX = -BOX_W / 2 + t.radius + 0.05;
+            const maxX =  BOX_W / 2 - t.radius - 0.05;
+            const minZ = -BOX_D / 2 + t.radius + 0.05;
+            const maxZ =  BOX_D / 2 - t.radius - 0.05;
+            const maxY = RAIL_Y - 0.42 - ht;
+            if (t.x < minX) t.x = minX;
+            if (t.x > maxX) t.x = maxX;
+            if (t.z < minZ) t.z = minZ;
+            if (t.z > maxZ) t.z = maxZ;
+            if (t.y <= ht + 0.015) t.hasSupport = true;
+            if (t.y < ht) { t.y = ht; if (t.vy < 0) t.vy = 0; }
+            if (t.y > maxY) {
+              t.y = maxY;
+              if (t.vy > 0) t.vy = 0;
+              t.vx *= 0.65; t.vz *= 0.65;
+              t.hasSupport = true;
+            }
+            const eR = t.radius + 0.03;
+            if (t.y < CHUTE_WALL_H + ht && t.x < chuteRight + eR && t.z > chuteBack - eR) {
+              if ((chuteRight + eR) - t.x < t.z - (chuteBack - eR)) t.x = chuteRight + eR;
+              else t.z = chuteBack - eR;
+            }
+          }
+        }
+
+        // 3. Claw-to-toy & held-toy-to-pile interactions + wake-ups + sleep transition
+        const clawTipX = clawPivot.position.x;
+        const clawTipY = clawPivot.position.y - 0.38;
+        const clawTipZ = clawPivot.position.z;
+        const clawMovingFast = Math.abs(state.swingVX) + Math.abs(state.swingVZ) + Math.abs(state.clawVX) + Math.abs(state.clawVZ);
+
+        for (let i = 0; i < pile.length; i++) {
+          const t = pile[i];
+
+          // Claw head touching a toy wakes & pushes it
+          const cdx = t.x - clawTipX;
+          const cdz = t.z - clawTipZ;
+          const cdxz = Math.hypot(cdx, cdz);
+          const cdy = Math.abs(t.y - clawTipY);
+          const hitR = t.radius + (state.clawOpen > 0.5 ? 0.24 : 0.16);
+          if (cdxz < hitR && cdy < t.height * 0.50 && state.phase !== "IDLE" && state.phase !== "HOME_RETURN") {
+            wakeToy(t, 0.28);
+            const nx = cdxz > 0.001 ? cdx / cdxz : 1;
+            const nz = cdxz > 0.001 ? cdz / cdxz : 0;
+            const overlap = hitR - cdxz;
+            const massFactor = 1 / Math.max(0.65, t.mass * 1.15);
+            const push = (overlap * 3.2 + Math.min(1.4, clawMovingFast * 0.18)) * massFactor;
+            t.vx += nx * push * dt * 6.8;
+            t.vz += nz * push * dt * 6.8;
+            t.vtiltZ -= nx * (2.8 + clawMovingFast * 0.6) * dt;
+            t.vtiltX += nz * (2.8 + clawMovingFast * 0.6) * dt;
+            if (!t.isBox) t.squash = Math.max(0.96, t.squash - overlap * 0.03);
+            state.swingVX -= nx * 0.85 * dt;
+            state.swingVZ -= nz * 0.85 * dt;
+          }
+
+          // Grabbed toy brushing / pulling out from under the pile triggers continuous slump!
+          if (state.grabbedToy) {
+            const ht = state.grabbedToy;
+            const hdx = t.x - ht.x, hdz = t.z - ht.z;
+            const hxz = Math.hypot(hdx, hdz);
+            const hdy = Math.abs(t.y - ht.y);
+            if (hxz < t.radius + ht.radius + 0.05 && hdy < (t.height + ht.height) * 0.44) {
+              wakeToy(t, 0.75);
+              const nx = hxz > 0.001 ? hdx / hxz : 1;
+              const nz = hxz > 0.001 ? hdz / hxz : 0;
+              t.vx += nx * 1.6 * dt * 4;
+              t.vz += nz * 1.6 * dt * 4;
+              t.vtiltZ -= nx * 3.2 * dt;
+              t.vtiltX += nz * 3.2 * dt;
+              ht.dangleVZ += nx * 2.8 * dt;
+              ht.dangleVX -= nz * 2.8 * dt;
+            }
+            // Pull upper & side neighbors inward into the trailing empty void while lifting a low toy!
+            if (state.phase === "ASCENDING" && t.y > ht.y - 0.05 && hxz < 1.15 && t.y - ht.y < 1.85) {
+              wakeToy(t, 0.90);
+              const inx = hxz > 0.02 ? -hdx / hxz : 0;
+              const inz = hxz > 0.02 ? -hdz / hxz : 0;
+              const w = Math.max(0.25, 1 - hxz / 1.15);
+              t.vx += inx * 1.45 * w * dt;
+              t.vz += inz * 1.45 * w * dt;
+              if (t.y > ht.y + 0.14) t.vy += gravity * 0.25 * w * dt;
+              t.vtiltZ = Math.max(-5.5, Math.min(5.5, t.vtiltZ - inx * 3.6 * w * dt));
+              t.vtiltX = Math.max(-5.5, Math.min(5.5, t.vtiltX + inz * 3.6 * w * dt));
+            }
+          }
+
+          // Check sleep state hysteresis (stone-still resting pile -> ZERO jitter!)
+          if (!t.asleep) {
+            const linSpd = Math.hypot(t.vx, t.vy, t.vz);
+            const angSpd = Math.abs(t.vtiltX) + Math.abs(t.vtiltZ);
+            if (t.avalancheTimer <= 0 && linSpd < 0.09 && angSpd < 0.16) {
+              t.sleepTimer = (t.sleepTimer || 0) + dt;
+              if (t.sleepTimer > 0.22) {
+                t.asleep = true;
+                t.vx = 0; t.vy = 0; t.vz = 0;
+                t.vtiltX = 0; t.vtiltZ = 0;
+                t.squashVel = 0;
+              }
+            } else {
+              t.sleepTimer = 0;
+            }
+          }
+
+          // Subtle real-world plush compression (frozen completely when asleep — ZERO breathing jitter!)
+          if (t.isBox) {
+            t.squash = 1.0;
+            t.squashVel = 0;
+          } else if (t.asleep) {
+            t.squashVel = 0;
+          } else {
+            const weightSquash = Math.max(0.95, 1.0 - t.pressureLoad * 0.018);
+            const f = (weightSquash - t.squash) * 42 - t.squashVel * 12.5;
+            t.squashVel += f * dt;
+            t.squash = Math.max(0.94, Math.min(1.0, t.squash + t.squashVel * dt));
+          }
+        }
+      }
+
+      function getTargetToyUnderClaw() {
+        const pile = state.toys.filter(t => t.state === "PILE");
+        let best = null, bestDist = Infinity;
+        pile.forEach(t => {
+          const d = Math.hypot(t.x - state.clawX, t.z - state.clawZ);
+          if (d < 0.46 && d < bestDist) {
+            bestDist = d; best = t;
+          }
+        });
+        return { toy: best, dist: bestDist };
+      }
+
+      // ============================================================
+      // 9. UI & MODALS
+      // ============================================================
+
+      // ============================================================
+      // 9. TOAST, HUD, HISTORY & MODALS
+      // ============================================================
+      function showToast(_msg) {
+        // Intentionally disabled to keep the 3D viewport completely clean.
+        return;
+      }
+
+      function renderLastPrizePreview() {
+        if (!state.lastCaught) {
+          lastPrizePreview.innerHTML = `<span class="text-pink-200/60">${curLang === "en" ? "Caught capsules drop into the chute" : "抓到的扭蛋会掉进左前出货口"}</span>`;
+          return;
+        }
+        const entry = state.lastCaught;
+        lastPrizePreview.innerHTML = `
+          <span class="inline-block w-3.5 h-3.5 rounded-full border border-white/80 shrink-0" style="background:${entry.colorHex}"></span>
+          <strong class="num-pill text-pink-50 text-sm tracking-wider">#${entry.str}</strong>
+          <span class="text-[11px] text-pink-200/70">(#${entry.order})</span>
+        `;
+      }
+
+      function renderDrawnHistory() {
+        const rawQuery = (searchNumberInput ? searchNumberInput.value : "").replace(/\D/g, "").slice(0, 4);
+        if (searchNumberInput && searchNumberInput.value !== rawQuery) {
+          searchNumberInput.value = rawQuery;
+        }
+
+        const total = state.drawnHistory.length;
+        historyCountBadge.textContent = `${total} / ${MAX_NUMBER}`;
+
+        if (rawQuery.length > 0) {
+          const exactVal = parseInt(rawQuery, 10);
+          const padded = rawQuery.length === 4 ? rawQuery : null;
+          if (padded && exactVal >= 1 && exactVal <= MAX_NUMBER) {
+            const exists = state.drawnNumbers.has(exactVal);
+            searchResultHint.classList.remove("hidden");
+            if (exists) {
+              searchResultHint.className = "text-[11px] mb-2 px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-100 border border-rose-300/35";
+              searchResultHint.textContent = curLang === "en"
+                ? `Number ${padded} has already been drawn.`
+                : `号码 ${padded} 已经抽过啦（不会再重复出现）。`;
+            } else {
+              searchResultHint.className = "text-[11px] mb-2 px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-100 border border-emerald-300/35";
+              searchResultHint.textContent = curLang === "en"
+                ? `Number ${padded} has NOT been drawn yet.`
+                : `号码 ${padded} 尚未抽出，仍在剩余号码池中。`;
+            }
+          } else {
+            searchResultHint.classList.add("hidden");
+          }
+        } else {
+          searchResultHint.classList.add("hidden");
+        }
+
+        const filtered = rawQuery
+          ? state.drawnHistory.filter(item => item.str.includes(rawQuery))
+          : state.drawnHistory;
+
+        drawnHistoryGrid.innerHTML = "";
+        if (filtered.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "col-span-full py-6 text-center text-xs text-pink-200/55";
+          empty.textContent = rawQuery
+            ? (curLang === "en" ? "No matching drawn numbers" : "未找到匹配的已出号码")
+            : (curLang === "en" ? "No numbers drawn yet" : "暂无已抽出号码");
+          drawnHistoryGrid.appendChild(empty);
+          return;
+        }
+
+        // Render up to 300 most recent matching badges smoothly
+        const displaySlice = filtered.slice(0, 300);
+        displaySlice.forEach(entry => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "toy-card num-pill py-1.5 px-1 flex items-center justify-center gap-1 text-[11px] font-bold text-pink-50 hover:border-violet-300/70 transition cursor-pointer";
+          btn.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 border border-white/70" style="background:${entry.colorHex}"></span><span>${entry.str}</span>`;
+          btn.addEventListener("click", () => openInspect(entry));
+          drawnHistoryGrid.appendChild(btn);
+        });
+        if (filtered.length > displaySlice.length) {
+          const note = document.createElement("div");
+          note.className = "col-span-full py-1.5 text-center text-[10px] text-pink-200/60";
+          note.textContent = curLang === "en"
+            ? `Showing latest ${displaySlice.length} of ${filtered.length} (use search for older)`
+            : `仅显示最近 ${displaySlice.length} 条（共 ${filtered.length} 条，可输入号码查询）`;
+          drawnHistoryGrid.appendChild(note);
+        }
+      }
+
+      function updateHUD() {
+        creditDisplay.textContent = String(state.credits).padStart(2, "0");
+        statCaught.textContent = state.drawnNumbers.size;
+        statRemaining.textContent = Math.max(0, MAX_NUMBER - state.drawnNumbers.size);
+        statInMachine.textContent = state.toys.filter(t => t.state === "PILE").length;
+        statTries.textContent = state.tries;
+
+        const badgeMap = {
+          IDLE: [state.pityCount >= 7 ? "🔥 本局保夹！必中" : `准备就绪 · 保夹 ${state.pityCount}/8`, state.pityCount >= 7 ? "bg-amber-400/30 text-yellow-200 border-yellow-300/45" : "bg-emerald-400/20 text-emerald-200 border-emerald-300/30"],
+          DESCENDING: ["机械爪下降中…", "bg-sky-400/20 text-sky-200 border-sky-300/30"],
+          CLAMPING: ["抓取中！", "bg-amber-400/20 text-amber-200 border-amber-300/30"],
+          ASCENDING: [state.grabStrain > 0.4 ? "吃力提升中…" : "提升中…", state.grabStrain > 0.4 ? "bg-rose-400/25 text-rose-200 border-rose-300/40" : "bg-pink-400/20 text-pink-200 border-pink-300/30"],
+          RETURNING: ["运送至出货口", "bg-purple-400/20 text-purple-200 border-purple-300/30"],
+          OPENING: ["松开爪子！", "bg-emerald-400/20 text-emerald-200 border-emerald-300/30"],
+          HOME_RETURN: ["自动回位中…", "bg-sky-400/20 text-sky-200 border-sky-300/30"],
+          CELEBRATE: ["🎉 中奖啦！", "bg-yellow-400/25 text-yellow-200 border-yellow-300/40"]
+        };
+        const [txt, cls] = badgeMap[state.phase] || badgeMap.IDLE;
+        currentStateBadge.textContent = txt;
+        currentStateBadge.className = `text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${cls}`;
+        btnGrab.disabled = state.phase !== "IDLE";
+        renderLastPrizePreview();
+        renderDrawnHistory();
+      }
+
+      function openInspect(entry) {
+        inspectColorDot.style.background = entry.colorHex || "#a78bfa";
+        inspectNumberBig.textContent = entry.str;
+        inspectName.textContent = curLang === "en" ? `Capsule #${entry.str}` : `扭蛋 #${entry.str}`;
+        inspectDesc.textContent = curLang === "en"
+          ? "Drawn from the 0001-9999 unique pool. It will never repeat."
+          : "来自 0001 - 9999 唯一号码池，补货不会重复出现。";
+        inspectRarity.textContent = curLang === "en" ? "Drawn" : "已抽出";
+        inspectMeta.textContent = curLang === "en"
+          ? `Order #${entry.order} · ${entry.drawnAt || ""}`
+          : `第 ${entry.order} 颗抽出 · ${entry.drawnAt || ""}`;
+        inspectModal.classList.remove("hidden");
+      }
+
+      function openWinModal(entry) {
+        const remaining = Math.max(0, MAX_NUMBER - state.drawnNumbers.size);
+        gachaQuoteTag.textContent = curLang === "en" ? "✨ CAPSULE NO." : "✨ 扭蛋号码";
+        gachaQuoteProgress.textContent = curLang === "en" ? `#${entry.order}` : `第 ${entry.order} 颗`;
+        gachaNumberDisplay.textContent = entry.str;
+        gachaQuoteSub.textContent = curLang === "en"
+          ? `Remaining: ${remaining} / ${MAX_NUMBER}`
+          : `剩余未出：${remaining} / ${MAX_NUMBER}`;
+        const capHex = entry.colorHex || "#a78bfa";
+        gachaHalfBot.style.background = `linear-gradient(180deg, ${capHex}, #7c3aed)`;
+
+        // Restart crack-open animations
+        gachaHalfTop.classList.remove("gacha-top-open");
+        gachaHalfBot.classList.remove("gacha-bot-open");
+        gachaQuoteCard.classList.remove("gacha-card-rise");
+        void gachaHalfTop.offsetWidth;
+        gachaHalfTop.classList.add("gacha-top-open");
+        gachaHalfBot.classList.add("gacha-bot-open");
+        gachaQuoteCard.classList.add("gacha-card-rise");
+
+        winName.textContent = curLang === "en" ? `Capsule #${entry.str}` : `扭蛋 #${entry.str}`;
+        winDesc.textContent = curLang === "en"
+          ? "Saved to drawn history. This number will not repeat on restock."
+          : "该号码已永久记入已抽出列表，补货不会重复出现。";
+        winModal.classList.remove("hidden");
+
+        if (typeof confetti === "function") {
+          confetti({
+            particleCount: 110,
+            spread: 82,
+            origin: { y: 0.56 },
+            colors: ["#c4b5fd", "#ffd166", "#ff85a2", "#63e6be", "#ffffff"]
+          });
+        }
+      }
+      // ============================================================
+      // 10. REALISTIC ARCADE GRAB PROBABILITY (NO FIRST-TRY GUARANTEE!)
+      // ============================================================
+      const _tmpPartVec = new THREE.Vector3();
+      const _tmpPartEuler = new THREE.Euler();
+
+      function getToyWorldParts(t) {
+        const localParts = t.isBox
+          ? [
+              { name: "盒顶", ox: 0, oy: t.height * 0.38, oz: 0, r: 0.25, bonus: -0.02 },
+              { name: "盒身", ox: 0, oy: 0, oz: 0, r: 0.24, bonus: 0.06 },
+              { name: "盒角", ox: 0.19, oy: t.height * 0.30, oz: 0.15, r: 0.18, bonus: -0.14 },
+              { name: "盒角", ox: -0.19, oy: t.height * 0.30, oz: -0.15, r: 0.18, bonus: -0.14 },
+              { name: "盒角", ox: 0.19, oy: t.height * 0.30, oz: -0.15, r: 0.18, bonus: -0.14 },
+              { name: "盒角", ox: -0.19, oy: t.height * 0.30, oz: 0.15, r: 0.18, bonus: -0.14 },
+              { name: "盒边", ox: 0, oy: t.height * 0.28, oz: 0.16, r: 0.20, bonus: -0.06 },
+              { name: "盒边", ox: 0, oy: t.height * 0.28, oz: -0.16, r: 0.20, bonus: -0.06 }
+            ]
+          : [
+              { name: "头部", ox: 0, oy: t.height * 0.30, oz: 0, r: 0.27, bonus: 0.08 },
+              { name: "身体", ox: 0, oy: -0.02, oz: 0, r: 0.23, bonus: 0.07 },
+              { name: "手部", ox: -0.23, oy: -0.01, oz: 0.04, r: 0.17, bonus: -0.15 },
+              { name: "手部", ox:  0.23, oy: -0.01, oz: 0.04, r: 0.17, bonus: -0.15 },
+              { name: "脚部", ox: 0, oy: -t.height * 0.28, oz: 0.07, r: 0.18, bonus: -0.18 }
+            ];
+        _tmpPartEuler.set(t.tiltX, t.yaw, t.tiltZ);
+        return localParts.map(pt => {
+          _tmpPartVec.set(pt.ox, pt.oy, pt.oz).applyEuler(_tmpPartEuler);
+          return {
+            name: pt.name,
+            wx: t.x + _tmpPartVec.x,
+            wy: t.y + _tmpPartVec.y,
+            wz: t.z + _tmpPartVec.z,
+            ox: pt.ox, oy: pt.oy, oz: pt.oz,
+            r: pt.r, bonus: pt.bonus
+          };
+        });
+      }
+
+      function triggerGrab() {
+        audio.unlock();
+        if (state.phase !== "IDLE") return;
+        if (state.credits <= 0) {
+          showToast("代币不够啦！点击「投币 +10」继续玩");
+          return;
+        }
+        if (state.toys.filter(t => t.state === "PILE").length === 0) {
+          const added = spawnToyPile(true);
+          if (added === 0) {
+            showToast("0001-9999 所有号码已全部抽完！请点击「全部重启」");
+            return;
+          }
+          showToast(`已自动补落 ${added} 颗不重复扭蛋！`);
+        }
+        state.credits -= 1;
+        state.tries += 1;
+        state.phase = "DESCENDING";
+        state.clawY = 2.15;
+        state.clawOpen = 1.0;
+        state.grabbedToy = null;
+        state.emptyFloorHit = false;
+        state.floorTipX = 0;
+        state.floorTipZ = 0;
+        state.springCompress = 0;
+        state.willSlip = false;
+        state.grabStrain = 0;
+        state.dropWhipX = state.swingX;
+        state.dropWhipZ = state.swingZ;
+        // Let real-time descending contact detection stop on the exact highest part touched (head/hand/box corner)
+        state.targetDropY = 0.64;
+        state.isPityTurn = state.pityCount >= 7;
+        if (state.isPityTurn) showToast("🔥 保夹局触发！本局抓力拉满！");
+        audio.dropStart();
+        persistState();
+        updateHUD();
+      }
+
+      const _upVec = new THREE.Vector3(0, 1, 0);
+      const _topAnchor = new THREE.Vector3();
+      const _pendDir = new THREE.Vector3();
+      const _collarPos = new THREE.Vector3();
+      const _cableUp = new THREE.Vector3();
+      const _pinchWorld = new THREE.Vector3();
+      const _clawHeadUp = new THREE.Vector3();
+
+      function getPinchWorld() {
+        clawPivot.updateMatrixWorld();
+        return _pinchWorld.set(0, -0.56, 0).applyMatrix4(clawPivot.matrixWorld);
+      }
+
+      function triggerCollapse(gx, gy, gz, radius = 1.25, ignoreToy = null) {
+        let count = 0;
+        const active = state.toys.filter(t => t.state === "PILE" && t !== ignoreToy);
+        // Wide conical collapse zone above AND beside the pulled-out toy
+        active.forEach(other => {
+          const dy = other.y - gy;
+          const dx = gx - other.x;
+          const dz = gz - other.z;
+          const distXZ = Math.hypot(dx, dz);
+          const coneR = radius + Math.max(0, dy) * 0.35;
+          if (dy > -0.25 && distXZ < coneR && dy < 2.4) {
+            const falloff = Math.max(0.32, 1 - distXZ / coneR);
+            const nx = distXZ > 0.015 ? dx / distXZ : Math.cos(other.yaw || 0);
+            const nz = distXZ > 0.015 ? dz / distXZ : Math.sin(other.yaw || 0);
+            wakeToy(other, 1.35 + falloff * 0.45);
+            // Pull firmly inward & downward into the vacated hole
+            const pull = (1.15 + Math.min(1.2, Math.max(0, dy) * 0.55)) * falloff;
+            other.vx += nx * pull;
+            other.vz += nz * pull;
+            if (dy > 0.08) {
+              other.vy = Math.min(other.vy, -1.05 * falloff);
+            }
+            // Strong real toppling torque so dolls visibly pitch & roll down into the gap!
+            other.vtiltZ = Math.max(-5.8, Math.min(5.8, other.vtiltZ - nx * (4.8 * falloff)));
+            other.vtiltX = Math.max(-5.8, Math.min(5.8, other.vtiltX + nz * (4.8 * falloff)));
+            if (dy > 0.05) count++;
+          }
+        });
+        return count;
+      }
+
+      function evaluateGrab() {
+        const pile = state.toys.filter(t => t.state === "PILE");
+        const pw = getPinchWorld();
+        const pinchX = pw.x;
+        const pinchY = pw.y;
+        const pinchZ = pw.z;
+
+        // Physically brush, sweep inward slightly, or tip over nearby toys under the curved steel prongs
+        pile.forEach(t => {
+          const dx = t.x - pinchX, dz = t.z - pinchZ;
+          const d = Math.hypot(dx, dz);
+          if (d < 0.48 && d > 0.01 && Math.abs(t.y - pinchY) < 0.48) {
+            // Within the wide prong sweep ring -> slight realistic inward scoop; outside -> outward knock
+            const scoopDir = (d > 0.19 && d < 0.36) ? -0.35 : 0.72;
+            t.vx += (dx / d) * scoopDir;
+            t.vz += (dz / d) * scoopDir;
+            t.vy += 0.32;
+            t.vtiltX += (dz / d) * 2.2;
+            t.vtiltZ -= (dx / d) * 2.2;
+            wakeToy(t, 0.55);
+            if (!t.isBox) t.squash = Math.max(0.95, t.squash - 0.03);
+          }
+        });
+
+        let best = null, bestDist = Infinity, bestPart = "", bestOffset = { x: 0, y: 0, z: 0 }, partBonus = 0;
+        let bestCaughtParts = [];
+
+        pile.forEach(t => {
+          const parts = getToyWorldParts(t);
+          const hitParts = [];
+          parts.forEach(pt => {
+            const dx = pt.wx - pinchX;
+            const dy = pt.wy - pinchY;
+            const dz = pt.wz - pinchZ;
+            const horizD = Math.hypot(dx, dz);
+            const maxHoriz = state.isPityTurn ? Math.max(pt.r * 1.22, 0.36) : Math.min(pt.r * 1.02, 0.275);
+            const maxVert = state.isPityTurn ? 0.36 : 0.29;
+            if (horizD < maxHoriz && Math.abs(dy) < maxVert) {
+              const d3 = Math.hypot(dx, dy * 1.35, dz);
+              hitParts.push({ pt, dx, dy, dz, d3 });
+            }
+          });
+          if (hitParts.length > 0) {
+            hitParts.sort((u, v) => u.d3 - v.d3);
+            const primary = hitParts[0];
+            if (primary.d3 < bestDist) {
+              bestDist = primary.d3;
+              best = t;
+              bestOffset = { x: primary.dx, y: primary.dy, z: primary.dz };
+              bestCaughtParts = hitParts;
+              // Deduplicate part names to detect real-world combo grips (e.g., 头部+身体, 身体+手部)
+              const uniq = [];
+              hitParts.forEach(h => {
+                if (!uniq.includes(h.pt.name)) uniq.push(h.pt.name);
+              });
+              bestPart = uniq.slice(0, 2).join("+");
+              partBonus = primary.pt.bonus;
+            }
+          }
+        });
+
+        // Clean REAL miss + realistic floor-contact tipping (leans left, right, front, or back!)
+        if (!best) {
+          state.missesInRow += 1;
+          state.pityCount = Math.min(7, state.pityCount + 1);
+          state.isPityTurn = false;
+          persistState();
+          const hitFloorBottom = state.clawY <= state.targetDropY + 0.12;
+          if (hitFloorBottom) {
+            // Choose a natural tipping direction biased by swing momentum, or random L/R/F/B
+            const dirs = [
+              [ 1,  0], [-1,  0], [ 0,  1], [ 0, -1],
+              [ 0.7,  0.7], [-0.7,  0.7], [ 0.7, -0.7], [-0.7, -0.7]
+            ];
+            let dirX = 0, dirZ = 0;
+            if (Math.hypot(state.swingVX, state.swingVZ) > 0.25) {
+              const l = Math.hypot(state.swingVX, state.swingVZ);
+              dirX = state.swingVX / l;
+              dirZ = state.swingVZ / l;
+            } else {
+              [dirX, dirZ] = dirs[Math.floor(Math.random() * dirs.length)];
+            }
+            const mag = 0.44 + Math.random() * 0.20;
+            state.floorTipX = dirZ * mag;
+            state.floorTipZ = -dirX * mag;
+            state.emptyFloorHit = true;
+            state.springCompress = 0.72;
+            audio.bounce(0.45);
+            showToast("空抓落地！爪子歪向一侧合拢了");
+          } else {
+            state.springCompress = 0.55;
+            showToast("没夹到！爪子没碰实，再对准一点");
+          }
+          return;
+        }
+        state.emptyFloorHit = false;
+        state.floorTipX = 0;
+        state.floorTipZ = 0;
+        state.springCompress = 0.65;
+
+        const pressurePenalty = best.pressureLoad * 0.30;
+        const wedgePenalty = best.wedgedCount >= 2 ? (best.wedgedCount - 1) * 0.13 : 0;
+        const strain = Math.min(1, best.pressureLoad * 0.55 + wedgePenalty * 1.4);
+        state.grabStrain = strain;
+
+        // Real-world multi-part & combo grip table anchored around 60% overall success rate!
+        const hasPart = name => bestPart.includes(name);
+        const sideSign = bestOffset.x >= 0 ? 1 : -1;
+        let gripMod = 0.0;        // modifier on top of 60% base
+        let gripStiff = 12;       // pendulum restoring stiffness
+        let gripDamp = 5.4;       // pendulum damping
+        let gripSwayMul = 1.0;    // swing sensitivity
+        let slipBaseY = 1.25;     // where a failed grab typically slips
+        let gripNote = "";
+
+        if (best.isBox) {
+          if (hasPart("盒顶") && hasPart("盒边")) {
+            gripMod = +0.12; gripStiff = 16.5; gripDamp = 7.4; gripSwayMul = 0.72; slipBaseY = 1.68;
+            gripNote = "卡住盒沿";
+          } else if (hasPart("盒顶") && hasPart("盒角")) {
+            gripMod = +0.04; gripStiff = 13.0; gripDamp = 6.4; gripSwayMul = 0.92; slipBaseY = 1.50;
+            gripNote = "顶角双夹";
+          } else if (hasPart("盒身") && hasPart("盒边")) {
+            gripMod = +0.10; gripStiff = 15.8; gripDamp = 7.2; gripSwayMul = 0.78; slipBaseY = 1.60;
+            gripNote = "稳咬盒边";
+          } else if (hasPart("盒身") && hasPart("盒角")) {
+            gripMod = +0.06; gripStiff = 14.2; gripDamp = 6.8; gripSwayMul = 0.88; slipBaseY = 1.52;
+            gripNote = "身角斜卡";
+          } else if (hasPart("盒边") && hasPart("盒角")) {
+            gripMod = -0.06; gripStiff = 11.2; gripDamp = 5.6; gripSwayMul = 1.12; slipBaseY = 1.28;
+            gripNote = "边角悬吊";
+          } else if (bestPart === "盒身") {
+            gripMod = +0.03; gripStiff = 15.0; gripDamp = 7.0; gripSwayMul = 0.80; slipBaseY = 1.48;
+            gripNote = "抱住盒身";
+          } else if (bestPart === "盒顶") {
+            gripMod = -0.10; gripStiff = 10.5; gripDamp = 5.4; gripSwayMul = 1.10; slipBaseY = 1.22;
+            gripNote = "平面微滑";
+          } else if (bestPart === "盒边") {
+            gripMod = -0.16; gripStiff = 9.0; gripDamp = 4.8; gripSwayMul = 1.25; slipBaseY = 1.12;
+            gripNote = "斜叼盒边";
+          } else { // 盒角
+            gripMod = -0.26; gripStiff = 7.2; gripDamp = 4.2; gripSwayMul = 1.48; slipBaseY = 1.00;
+            gripNote = "险抓盒角";
+          }
+        } else {
+          if (hasPart("头部") && hasPart("身体")) {
+            // Golden real-life arcade neck/shoulder hug!
+            gripMod = +0.18; gripStiff = 18; gripDamp = 7.2; gripSwayMul = 0.65; slipBaseY = 1.85;
+            gripNote = "卡死脖肩";
+          } else if (hasPart("身体") && hasPart("手部")) {
+            // Classic underarm hook!
+            gripMod = +0.12; gripStiff = 13.5; gripDamp = 5.5; gripSwayMul = 0.95; slipBaseY = 1.65;
+            gripNote = "勾住腋下";
+          } else if (hasPart("头部") && hasPart("手部")) {
+            gripMod = +0.04; gripStiff = 11; gripDamp = 4.8; gripSwayMul = 1.15; slipBaseY = 1.45;
+            gripNote = "头手同夹";
+          } else if (hasPart("身体") && hasPart("脚部")) {
+            gripMod = -0.04; gripStiff = 9; gripDamp = 4.3; gripSwayMul = 1.3; slipBaseY = 1.30;
+            gripNote = "腰脚斜吊";
+          } else if (hasPart("手部") && hasPart("脚部")) {
+            gripMod = -0.16; gripStiff = 7.5; gripDamp = 3.8; gripSwayMul = 1.5; slipBaseY = 1.12;
+            gripNote = "侧挂晃荡";
+          } else if (bestPart === "身体") {
+            gripMod = +0.05; gripStiff = 14; gripDamp = 5.8; gripSwayMul = 0.85; slipBaseY = 1.55;
+            gripNote = "稳抱躯干";
+          } else if (bestPart === "头部") {
+            gripMod = -0.05; gripStiff = 10.5; gripDamp = 4.6; gripSwayMul = 1.15; slipBaseY = 1.32;
+            gripNote = "圆头微滑";
+          } else if (bestPart === "手部") {
+            gripMod = -0.22; gripStiff = 6.2; gripDamp = 3.2; gripSwayMul = 1.75; slipBaseY = 1.02;
+            gripNote = "吊住细手";
+          } else { // 脚部
+            gripMod = -0.26; gripStiff = 5.8; gripDamp = 3.0; gripSwayMul = 1.85; slipBaseY = 0.96;
+            gripNote = "倒吊双脚";
+          }
+        }
+
+        const baseChance = 0.60;
+        let chance = baseChance + gripMod
+          - bestDist * 0.25 - pressurePenalty * 0.45 - wedgePenalty * 0.55 - (best.mass - 1.0) * 0.08;
+        chance = Math.max(0.15, Math.min(0.90, chance));
+        const pct = Math.round(chance * 100);
+
+        const collapsed = triggerCollapse(best.x, best.y, best.z, Math.max(1.28, best.radius * 4.2), best);
+        if (collapsed >= 2) {
+          showToast(`抽出底层！上方 ${collapsed} 只娃娃哗啦塌下来了`);
+        }
+
+        best.state = "HELD";
+        best.vx = 0; best.vy = 0; best.vz = 0;
+        best.grabOX = bestOffset.x; best.grabOY = bestOffset.y; best.grabOZ = bestOffset.z;
+        best.grabPart = bestPart;
+        best.gripStiff = gripStiff;
+        best.gripDamp = gripDamp;
+        best.gripSwayMul = gripSwayMul;
+        best.dangleVX = 0; best.dangleVZ = 0;
+
+        // Distinct, authentic gravity dangle orientation for EVERY single & combo grip!
+        if (best.isBox) {
+          if (hasPart("盒顶") && hasPart("盒边")) {
+            best.baseTiltX = 0.26; best.baseTiltZ = sideSign * -0.20;
+          } else if (hasPart("盒顶") && hasPart("盒角")) {
+            best.baseTiltX = 0.48; best.baseTiltZ = sideSign * -0.46;
+          } else if (hasPart("盒身") && hasPart("盒边")) {
+            best.baseTiltX = 0.20; best.baseTiltZ = sideSign * -0.18;
+          } else if (hasPart("盒身") && hasPart("盒角")) {
+            best.baseTiltX = 0.36; best.baseTiltZ = sideSign * -0.38;
+          } else if (hasPart("盒边") && hasPart("盒角")) {
+            best.baseTiltX = 0.58; best.baseTiltZ = sideSign * -0.62;
+          } else if (bestPart === "盒角") {
+            best.baseTiltX = 0.72; best.baseTiltZ = sideSign * -0.82;
+          } else if (bestPart === "盒边") {
+            best.baseTiltX = 0.44; best.baseTiltZ = sideSign * -0.35;
+          } else if (bestPart === "盒顶") {
+            best.baseTiltX = 0.14; best.baseTiltZ = (Math.random() - 0.5) * 0.14;
+          } else {
+            best.baseTiltX = 0.08; best.baseTiltZ = (Math.random() - 0.5) * 0.10;
+          }
+        } else if (hasPart("头部") && hasPart("身体")) {
+          // Tight neck-hug slight forward lean
+          best.baseTiltX = 0.20; best.baseTiltZ = (Math.random() - 0.5) * 0.10;
+        } else if (hasPart("身体") && hasPart("手部")) {
+          // Underarm diagonal hang
+          best.baseTiltX = 0.18; best.baseTiltZ = sideSign * 0.68;
+        } else if (hasPart("头部") && hasPart("手部")) {
+          best.baseTiltX = 0.26; best.baseTiltZ = sideSign * 0.52;
+        } else if (hasPart("身体") && hasPart("脚部")) {
+          best.baseTiltX = 2.38; best.baseTiltZ = sideSign * 0.28;
+        } else if (hasPart("手部") && hasPart("脚部")) {
+          best.baseTiltX = 1.15; best.baseTiltZ = sideSign * 1.22;
+        } else if (bestPart === "脚部") {
+          // FULL 180° upside down (feet inside claw, heavy head hanging straight down!)
+          best.baseTiltX = Math.PI; best.baseTiltZ = (Math.random() - 0.5) * 0.18;
+        } else if (bestPart === "手部") {
+          // Limp sideways hang by the wrist
+          best.baseTiltX = 0.14; best.baseTiltZ = sideSign * 1.48;
+        } else if (bestPart === "头部") {
+          // Upright bobbing lightly under crown
+          best.baseTiltX = (Math.random() - 0.5) * 0.18; best.baseTiltZ = (Math.random() - 0.5) * 0.20;
+        } else {
+          // Body center: upright & stable
+          best.baseTiltX = (Math.random() - 0.5) * 0.10; best.baseTiltZ = (Math.random() - 0.5) * 0.10;
+        }
+        // Smooth grab pull-in animation: ease BOTH position & 3D tilt smoothly from resting pose into jaws!
+        best.grabStartX = best.x;
+        best.grabStartY = best.y;
+        best.grabStartZ = best.z;
+        best.grabStartTiltX = best.tiltX;
+        best.grabStartTiltZ = best.tiltZ;
+        best.grabBlend = 0;
+        state.grabbedToy = best;
+
+        if (state.isPityTurn) {
+          state.willSlip = false;
+          state.grabStrain = 0;
+          state.missesInRow = 0;
+          state.pityCount = 0;
+          state.isPityTurn = false;
+          persistState();
+          showToast(`🔥 保夹触发！${bestPart}（${gripNote}）满力锁死带走！`);
+        } else if (Math.random() < chance) {
+          state.willSlip = false; state.missesInRow = 0; state.pityCount = 0;
+          persistState();
+          showToast(`抓中「${best.name}」${bestPart}（${gripNote}·${pct}%）！`);
+        } else {
+          state.willSlip = true; state.missesInRow += 1; state.pityCount = Math.min(7, state.pityCount + 1);
+          state.slipY = slipBaseY + Math.random() * 0.35;
+          persistState();
+          showToast(`夹到${bestPart}（${gripNote}·${pct}%），半空滑落…（保夹 ${state.pityCount}/8）`);
+        }
+      }
+
+      // ============================================================
+      // 11. 360° ORBIT CAMERA (UP/DOWN/LEFT/RIGHT/BACK) + ZOOM
+      // ============================================================
+      function updateZoomUI() {
+        zoomSlider.value = state.targetDist.toFixed(2);
+        zoomPct.textContent = `${Math.round((7.35 / state.targetDist) * 100)}%`;
+      }
+      function setZoomDist(val) {
+        state.targetDist = Math.max(2.8, Math.min(8.2, val));
+        updateZoomUI();
+      }
+      function setActiveCamBtn(active) {
+        [camLeft, camFront, camRight, camBack, camTop, camFocus].forEach(b => b.classList.remove("active"));
+        if (active) active.classList.add("active");
+      }
+      function setCameraPreset(yaw, pitch, dist, btn, focusClaw = false) {
+        state.targetYaw = yaw;
+        state.targetPitch = pitch;
+        state.focusOnClaw = focusClaw;
+        setZoomDist(dist);
+        setActiveCamBtn(btn);
+      }
+
+      camLeft.addEventListener("click", () => setCameraPreset(-1.15, 0.22, 6.8, camLeft, false));
+      camFront.addEventListener("click", () => setCameraPreset(0, 0.16, 7.35, camFront, false));
+      camRight.addEventListener("click", () => setCameraPreset(1.15, 0.22, 6.8, camRight, false));
+      camBack.addEventListener("click", () => setCameraPreset(Math.PI, 0.22, 6.8, camBack, false));
+      camTop.addEventListener("click", () => setCameraPreset(0, 1.05, 6.2, camTop, false));
+      camFocus.addEventListener("click", () => setCameraPreset(state.targetYaw, Math.max(0.22, state.targetPitch), 3.35, camFocus, true));
+
+      zoomSlider.addEventListener("input", e => setZoomDist(parseFloat(e.target.value)));
+      zoomInBtn.addEventListener("click", () => setZoomDist(state.targetDist - 0.65));
+      zoomOutBtn.addEventListener("click", () => setZoomDist(state.targetDist + 0.65));
+
+      canvasWrap.addEventListener("wheel", e => {
+        e.preventDefault();
+        setZoomDist(state.targetDist + e.deltaY * 0.0045);
+      }, { passive: false });
+
+      // Full 360° orbit drag + pinch zoom!
+      const activePointers = new Map();
+      let orbiting = false, lastPX = 0, lastPY = 0, lastPinchDist = null;
+      canvasWrap.addEventListener("pointerdown", e => {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          orbiting = true; lastPX = e.clientX; lastPY = e.clientY;
+        } else if (activePointers.size === 2) {
+          orbiting = false;
+          const pts = Array.from(activePointers.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+        canvasWrap.setPointerCapture(e.pointerId);
+      });
+      canvasWrap.addEventListener("pointermove", e => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist !== null) setZoomDist(state.targetDist - (d - lastPinchDist) * 0.015);
+          lastPinchDist = d;
+          return;
+        }
+        if (orbiting) {
+          const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
+          lastPX = e.clientX; lastPY = e.clientY;
+          // Full 360° horizontal yaw so you can see front, back, left, right!
+          state.targetYaw -= dx * 0.01;
+          state.targetPitch = Math.max(-0.18, Math.min(1.22, state.targetPitch + dy * 0.008));
+          setActiveCamBtn(null);
+        }
+      });
+      const endPointer = e => {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = null;
+        if (activePointers.size === 0) orbiting = false;
+      };
+      canvasWrap.addEventListener("pointerup", endPointer);
+      canvasWrap.addEventListener("pointercancel", endPointer);
+
+      // ============================================================
+      // 12. 8-WAY JOYSTICK & KEYBOARD
+      // ============================================================
+      const DIR_LABELS = {
+        "0,0": "摇杆待机", "0,-1": "↑ 向后", "0,1": "↓ 向前",
+        "-1,0": "← 向左", "1,0": "→ 向右",
+        "-1,-1": "↖ 左上", "1,-1": "↗ 右上",
+        "-1,1": "↙ 左下", "1,1": "↘ 右下"
+      };
+
+      function getCurrentInputVector() {
+        let dx = state.joyDX, dz = state.joyDZ;
+        if (state.keys["ArrowLeft"] || state.keys["a"] || state.keys["A"]) dx -= 1;
+        if (state.keys["ArrowRight"] || state.keys["d"] || state.keys["D"]) dx += 1;
+        if (state.keys["ArrowUp"] || state.keys["w"] || state.keys["W"]) dz -= 1;
+        if (state.keys["ArrowDown"] || state.keys["s"] || state.keys["S"]) dz += 1;
+        return { dx: Math.max(-1, Math.min(1, dx)), dz: Math.max(-1, Math.min(1, dz)) };
+      }
+
+      function updateJoyVisual(dx, dz) {
+        const len = Math.hypot(dx, dz) || 1;
+        joystickBall.style.transform = `translate(${(dx / Math.max(1, len)) * 11}px, ${(dz / Math.max(1, len)) * 11}px)`;
+        dirBadge.textContent = DIR_LABELS[`${Math.sign(dx)},${Math.sign(dz)}`] || "移动中";
+        dirButtons.forEach(btn => {
+          const bx = Number(btn.dataset.dx), bz = Number(btn.dataset.dz);
+          btn.classList.toggle("active", bx === Math.sign(dx) && bz === Math.sign(dz) && (bx !== 0 || bz !== 0));
+        });
+      }
+
+      dirButtons.forEach(btn => {
+        const dx = Number(btn.dataset.dx), dz = Number(btn.dataset.dz);
+        btn.addEventListener("pointerdown", e => {
+          e.preventDefault(); audio.unlock();
+          state.joyDX = dx; state.joyDZ = dz;
+          btn.setPointerCapture(e.pointerId);
+        });
+        const stop = () => { state.joyDX = 0; state.joyDZ = 0; };
+        btn.addEventListener("pointerup", stop);
+        btn.addEventListener("pointercancel", stop);
+        btn.addEventListener("pointerleave", stop);
+      });
+
+      let joyDrag = false, joyCX = 0, joyCY = 0;
+      joystickSocket.addEventListener("pointerdown", e => {
+        e.preventDefault(); audio.unlock(); joyDrag = true;
+        const r = joystickSocket.getBoundingClientRect();
+        joyCX = r.left + r.width / 2; joyCY = r.top + r.height / 2;
+        joystickSocket.setPointerCapture(e.pointerId);
+      });
+      joystickSocket.addEventListener("pointermove", e => {
+        if (!joyDrag) return;
+        const rx = e.clientX - joyCX, ry = e.clientY - joyCY;
+        state.joyDX = Math.abs(rx) > 6 ? Math.sign(rx) : 0;
+        state.joyDZ = Math.abs(ry) > 6 ? Math.sign(ry) : 0;
+      });
+      const stopJoy = () => { if (joyDrag) { joyDrag = false; state.joyDX = 0; state.joyDZ = 0; } };
+      joystickSocket.addEventListener("pointerup", stopJoy);
+      joystickSocket.addEventListener("pointercancel", stopJoy);
+
+      window.addEventListener("keydown", e => {
+        state.keys[e.key] = true;
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+        if (e.key === "q" || e.key === "Q") setCameraPreset(-1.15, 0.22, 6.8, camLeft, false);
+        if (e.key === "e" || e.key === "E") setCameraPreset(1.15, 0.22, 6.8, camRight, false);
+        if (e.key === "r" || e.key === "R") setCameraPreset(0, 0.16, 7.35, camFront, false);
+        if (e.key === "z" || e.key === "Z") {
+          if (!state.focusOnClaw) setCameraPreset(state.targetYaw, 0.24, 3.35, camFocus, true);
+          else setCameraPreset(0, 0.16, 7.35, camFront, false);
+        }
+        if (e.key === " " || e.key === "Enter") {
+          if (!resetModal.classList.contains("hidden")) { resetModal.classList.add("hidden"); return; }
+          if (!winModal.classList.contains("hidden")) { closeWinModal(); return; }
+          if (!inspectModal.classList.contains("hidden")) { inspectModal.classList.add("hidden"); return; }
+          triggerGrab();
+        }
+      });
+      window.addEventListener("keyup", e => { state.keys[e.key] = false; });
+
+      btnGrab.addEventListener("click", triggerGrab);
+      
+      btnInsertCoin.addEventListener("click", () => { audio.coin(); state.credits += 10; persistState(); updateHUD(); showToast("已投币 +10！"); });
+
+      // ============================================================
+      // 12. BUTTON HANDLERS, FULL RESTART & BILINGUAL UI
+      // ============================================================
+      let curLang = "zh";
+
+      btnRefill.addEventListener("click", () => {
+        audio.unlock();
+        if (state.phase !== "IDLE") {
+          showToast(curLang === "en" ? "Wait for claw to return first" : "请等机械爪回位后再重新落蛋");
+          return;
+        }
+        const added = spawnToyPile(true);
+        updateHUD();
+        if (added > 0) {
+          audio.coin();
+          showToast(curLang === "en" ? `Dropped ${added} unique capsules!` : `已重新落下 ${added} 颗不重复扭蛋！`);
+        } else {
+          showToast(curLang === "en" ? "All 0001-9999 numbers drawn! Click Reset All." : "0001-9999 所有号码已抽完！请点击「全部重启」");
+        }
+      });
+
+      btnRestockGacha.addEventListener("click", () => {
+        audio.unlock();
+        if (state.phase !== "IDLE") {
+          showToast(curLang === "en" ? "Wait for claw to return first" : "请等机械爪回位后再补货～");
+          return;
+        }
+        const added = spawnExtraGacha(RESTOCK_BATCH_COUNT);
+        updateHUD();
+        if (added > 0) {
+          audio.coin();
+          showToast(curLang === "en" ? `Restocked ${added} unique capsules!` : `已补货 ${added} 颗不重复扭蛋！`);
+        } else {
+          showToast(curLang === "en" ? "No unused numbers left! Click Reset All." : "已无剩余未出号码！请点击「全部重启」");
+        }
+      });
+
+      function performFullReset() {
+        state.drawnNumbers.clear();
+        state.drawnHistory = [];
+        state.caughtCount = 0;
+        state.tries = 0;
+        state.missesInRow = 0;
+        state.pityCount = 0;
+        state.isPityTurn = false;
+        state.credits = 10;
+        state.lastCaught = null;
+        state.phase = "IDLE";
+        state.grabbedToy = null;
+        state.clawX = 0.35; state.clawZ = 0.05; state.clawY = 2.15;
+        state.clawOpen = 0.82;
+        state.grabStrain = 0;
+        if (searchNumberInput) searchNumberInput.value = "";
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        winModal.classList.add("hidden");
+        inspectModal.classList.add("hidden");
+        resetModal.classList.add("hidden");
+        const added = spawnToyPile(true);
+        audio.coin();
+        updateHUD();
+        showToast(curLang === "en"
+          ? `Full reset complete! ${added} fresh capsules loaded.`
+          : `已全部重启！号码池已重置为 0001-9999，并落下 ${added} 颗新扭蛋`);
+      }
+
+      btnResetAll.addEventListener("click", () => {
+        audio.unlock();
+        if (state.phase !== "IDLE") {
+          showToast(curLang === "en" ? "Wait for claw to return before resetting" : "请等机械爪回位后再全部重启");
+          return;
+        }
+        resetModal.classList.remove("hidden");
+      });
+      btnCancelReset.addEventListener("click", () => resetModal.classList.add("hidden"));
+      resetModal.addEventListener("click", e => { if (e.target === resetModal) resetModal.classList.add("hidden"); });
+      btnConfirmReset.addEventListener("click", performFullReset);
+
+      if (searchNumberInput) {
+        searchNumberInput.addEventListener("input", () => renderDrawnHistory());
+      }
+      if (btnClearSearch) {
+        btnClearSearch.addEventListener("click", () => {
+          if (searchNumberInput) searchNumberInput.value = "";
+          renderDrawnHistory();
+        });
+      }
+
+      btnSound.addEventListener("click", () => {
+        btnSound.textContent = audio.toggle()
+          ? (curLang === "en" ? "🔊 Sound On" : "🔊 音效开")
+          : (curLang === "en" ? "🔇 Muted" : "🔇 已静音");
+      });
+
+      const btnLang = document.getElementById("btnLang");
+      const UI_PAIRS = [
+        ["扭蛋机 · 0001-9999 真 3D 物理版", "3D Gacha Machine · 0001-9999"],
+        ["纯扭蛋模式 · 0001~9999 唯一不重复号码 · 补货绝不重号 · 支持全部重启", "Gacha Only · Unique 0001-9999 Numbers · No-Repeat Restock · Full Reset"],
+        ["街机真实", "Real Arcade"],
+        ["轻松模式", "Casual Mode"],
+        ["🌸 甜心粉", "🌸 Pink"],
+        ["🌃 赛博夜", "🌃 Cyber"],
+        ["🍵 奶油木", "🍵 Matcha"],
+        ["👑 曜石金", "👑 Gold"],
+        ["🔮 补货扭蛋", "🔮 Restock"],
+        ["🔄 重新落蛋", "🔄 Refill Pile"],
+        ["♻️ 全部重启", "♻️ Reset All"],
+        ["🔊 音效开", "🔊 Sound On"],
+        ["🔇 已静音", "🔇 Muted"],
+        ["拖动环绕上下左右 · 滚轮放大靠近 · Z凑近看爪", "Drag to orbit 360° · Scroll to zoom · Z close-up"],
+        ["摇杆待机", "Stick Idle"],
+        ["← 看左", "← Left"],
+        ["正面", "Front"],
+        ["看右 →", "Right →"],
+        ["看后", "Back"],
+        ["俯视", "Top"],
+        ["🔍 凑近", "🔍 Close"],
+        ["八向摇杆控制", "8-Way Joystick"],
+        ["上下左右 & 四斜向", "4 Cardinal + 4 Diagonal"],
+        ["纯肉眼对位 · 无提示线", "Manual Aim · No Guide"],
+        ["⚡ 甩爪", "⚡ Swing"],
+        ["🪙 投币 +10", "🪙 Insert +10"],
+        ["抓取", "GRAB"],
+        ["🏆 号码池战绩", "🏆 Pool Stats"],
+        ["已抽出", "Drawn"],
+        ["剩余号码", "Remaining"],
+        ["机内扭蛋", "In Machine"],
+        ["尝试次数", "Tries"],
+        ["🎟️ 已抽出号码记录", "🎟️ Drawn Numbers"],
+        ["清除", "Clear"],
+        ["🎉 开蛋成功！", "🎉 Capsule Opened!"],
+        ["唯一编号", "Unique No."],
+        ["收进记录，继续扭蛋！", "Save & Keep Playing!"],
+        ["确定要全部重启吗？", "Reset Everything?"],
+        ["取消", "Cancel"],
+        ["确认全部重启", "Confirm Reset"],
+      ];
+
+      function applyLang(lang) {
+        curLang = lang;
+        document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+        const fromIdx = lang === "en" ? 0 : 1;
+        const toIdx = lang === "en" ? 1 : 0;
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          const val = node.nodeValue;
+          if (!val || !val.trim()) continue;
+          let updated = val;
+          for (const pair of UI_PAIRS) {
+            if (updated.includes(pair[fromIdx])) {
+              updated = updated.split(pair[fromIdx]).join(pair[toIdx]);
+            }
+          }
+          if (updated !== val) node.nodeValue = updated;
+        }
+        if (searchNumberInput) {
+          searchNumberInput.placeholder = lang === "en" ? "Search no. (e.g. 0520)" : "输入号码查重 (如 0520)";
+        }
+        btnLang.textContent = lang === "en" ? "🌐 中文" : "🌐 EN";
+        updateHUD();
+        showToast(lang === "en" ? "Switched UI to English" : "已切换为中文界面");
+      }
+      if (btnLang) btnLang.addEventListener("click", () => applyLang(curLang === "zh" ? "en" : "zh"));
+
+      modeArcade.addEventListener("click", () => {
+        state.difficulty = "arcade";
+        modeArcade.className = "px-2.5 py-1 rounded-lg font-semibold bg-amber-500/90 text-white transition cursor-pointer";
+        modeRelax.className = "px-2.5 py-1 rounded-lg font-semibold text-pink-100/80 hover:text-white transition cursor-pointer";
+        showToast(curLang === "en" ? "Switched: Real Arcade odds" : "已切换：街机真实（抓力更考验技巧）");
+      });
+      modeRelax.addEventListener("click", () => {
+        state.difficulty = "relax";
+        modeRelax.className = "px-2.5 py-1 rounded-lg font-semibold bg-pink-400/90 text-white transition cursor-pointer";
+        modeArcade.className = "px-2.5 py-1 rounded-lg font-semibold text-pink-100/80 hover:text-white transition cursor-pointer";
+        showToast(curLang === "en" ? "Switched: Casual Mode" : "已切换：轻松模式（抓力适中）");
+      });
+
+      function closeWinModal() {
+        winModal.classList.add("hidden");
+        state.phase = "HOME_RETURN";
+        state.clawOpen = 0.82;
+        state.grabStrain = 0;
+        updateHUD();
+      }
+      btnCloseWin.addEventListener("click", closeWinModal);
+      winModal.addEventListener("click", e => { if (e.target === winModal) closeWinModal(); });
+      btnCloseInspect.addEventListener("click", () => inspectModal.classList.add("hidden"));
+      inspectModal.addEventListener("click", e => { if (e.target === inspectModal) inspectModal.classList.add("hidden"); });
+      prizeDoor.addEventListener("click", () => { if (state.lastCaught) openInspect(state.lastCaught); });
+      // ============================================================
+      // 13. MAIN LOOP
+      // ============================================================
+      let lastTs = performance.now();
+      function animate(ts) {
+        const dt = Math.min((ts - lastTs) / 1000, 0.04);
+        lastTs = ts;
+
+        const { dx, dz } = getCurrentInputVector();
+        updateJoyVisual(dx, dz);
+
+        state.camYaw += (state.targetYaw - state.camYaw) * Math.min(1, dt * 7);
+        state.camPitch += (state.targetPitch - state.camPitch) * Math.min(1, dt * 7);
+        state.camDist += (state.targetDist - state.camDist) * Math.min(1, dt * 7);
+
+        const zoomBlend = state.focusOnClaw ? 0.82 : Math.max(0, Math.min(0.65, (6.0 - state.camDist) / 3.5));
+        state.lookX += (state.clawX * zoomBlend - state.lookX) * Math.min(1, dt * 6);
+        state.lookY += ((state.focusOnClaw ? 0.92 : (1.48 * (1 - zoomBlend * 0.42))) - state.lookY) * Math.min(1, dt * 6);
+        state.lookZ += (state.clawZ * zoomBlend - state.lookZ) * Math.min(1, dt * 6);
+
+        camera.position.set(
+          state.lookX + Math.sin(state.camYaw) * Math.cos(state.camPitch) * state.camDist,
+          state.lookY + Math.sin(state.camPitch) * state.camDist,
+          state.lookZ + Math.cos(state.camYaw) * Math.cos(state.camPitch) * state.camDist
+        );
+        camera.lookAt(state.lookX, state.lookY, state.lookZ);
+
+        stepToyPhysics(dt);
+
+        // Physical steel cable length from carriage pulley bottom (RAIL_Y - 0.11) to claw collar top
+        const pendLen = Math.max(0.36, (RAIL_Y - 0.11) - (state.clawY + 0.12));
+        const gPend = 9.6; // Heavy, taut steel-cable crane frequency (crisp & settled, never floppy!)
+
+        let carriageAX = 0, carriageAZ = 0;
+        if (state.phase === "IDLE") {
+          const speed = 1.45;
+          const len = Math.hypot(dx, dz);
+          const targetVX = len > 0 ? (dx / len) * speed : 0;
+          const targetVZ = len > 0 ? (dz / len) * speed : 0;
+          const accelLerp = Math.min(1, dt * 8.5);
+          state.clawVX += (targetVX - state.clawVX) * accelLerp;
+          state.clawVZ += (targetVZ - state.clawVZ) * accelLerp;
+          state.clawX = Math.max(-BOX_W / 2 + 0.36, Math.min(BOX_W / 2 - 0.36, state.clawX + state.clawVX * dt));
+          state.clawZ = Math.max(-BOX_D / 2 + 0.36, Math.min(BOX_D / 2 - 0.36, state.clawZ + state.clawVZ * dt));
+          if (len > 0 && ts - state.lastTickAt > 145) { audio.tick(); state.lastTickAt = ts; }
+
+          const rawAX = (state.clawVX - state.prevClawVX) / Math.max(0.014, dt);
+          const rawAZ = (state.clawVZ - state.prevClawVZ) / Math.max(0.014, dt);
+          carriageAX = Math.max(-4.8, Math.min(4.8, rawAX));
+          carriageAZ = Math.max(-4.8, Math.min(4.8, rawAZ));
+          state.prevClawVX = state.clawVX;
+          state.prevClawVZ = state.clawVZ;
+
+          if (Math.hypot(state.swingX, state.swingZ) > 0.14) {
+            dirBadge.textContent = "⚡ 甩爪摆动中";
+          }
+        } else {
+          state.clawVX = 0;
+          state.clawVZ = 0;
+          state.prevClawVX = 0;
+          state.prevClawVZ = 0;
+        }
+
+        // True heavily-damped steel crane pendulum: settles smoothly in ~0.7s instead of wobbling endlessly!
+        const airDamp = state.phase === "DESCENDING" ? 3.6 : (state.grabbedToy ? 3.2 : 2.8);
+        state.swingVX += (-(gPend / pendLen) * Math.sin(state.swingX) - (carriageAX / pendLen) * 0.42 * Math.cos(state.swingX) - state.swingVX * airDamp) * dt;
+        state.swingVZ += (-(gPend / pendLen) * Math.sin(state.swingZ) - (carriageAZ / pendLen) * 0.42 * Math.cos(state.swingZ) - state.swingVZ * airDamp) * dt;
+        state.swingX = Math.max(-0.26, Math.min(0.26, state.swingX + state.swingVX * dt));
+        state.swingZ = Math.max(-0.26, Math.min(0.26, state.swingZ + state.swingVZ * dt));
+        if (Math.abs(state.swingX) >= 0.26) state.swingVX *= -0.15;
+        if (Math.abs(state.swingZ) >= 0.26) state.swingVZ *= -0.15;
+
+        // Weighted top swivel ring hinge (calm controlled tilt during travel; leans freely when bottoming out empty!)
+        const headTargetX = state.swingZ * 0.26;
+        const headTargetZ = -state.swingX * 0.26;
+        state.headTiltVX += ((headTargetX - state.headTiltX) * 24 - state.headTiltVX * 6.8 + state.swingVZ * 0.52) * dt;
+        state.headTiltVZ += ((headTargetZ - state.headTiltZ) * 24 - state.headTiltVZ * 6.8 - state.swingVX * 0.52) * dt;
+        const tiltLimit = state.emptyFloorHit ? 0.65 : 0.34;
+        state.headTiltX = Math.max(-tiltLimit, Math.min(tiltLimit, state.headTiltX + state.headTiltVX * dt));
+        state.headTiltZ = Math.max(-tiltLimit, Math.min(tiltLimit, state.headTiltZ + state.headTiltVZ * dt));
+
+        if (state.phase === "DESCENDING") {
+          // Authentic calm arcade drop speed (not slamming down!)
+          state.clawY -= 0.62 * dt;
+          // Temporarily compute real cable-welded pinch world position for exact contact stop
+          const sx = Math.sin(state.swingX), sz = Math.sin(state.swingZ);
+          const sy = -Math.sqrt(Math.max(0.2, 1 - sx * sx - sz * sz));
+          const curLen = Math.max(0.36, (RAIL_Y - 0.11) - (state.clawY + 0.12));
+          const curPinchX = state.clawX + sx * (curLen + 0.68);
+          const curPinchY = (RAIL_Y - 0.11) + sy * (curLen + 0.68);
+          const curPinchZ = state.clawZ + sz * (curLen + 0.68);
+          let hitPart = false;
+          let hitToy = null;
+          let hitPt = null;
+          const pileNow = state.toys.filter(t => t.state === "PILE");
+          for (let i = 0; i < pileNow.length && !hitPart; i++) {
+            const toy = pileNow[i];
+            const parts = getToyWorldParts(toy);
+            for (let j = 0; j < parts.length; j++) {
+              const pt = parts[j];
+              const hdist = Math.hypot(pt.wx - curPinchX, pt.wz - curPinchZ);
+              const radMul = toy.isBox ? 1.06 : 0.90;
+              const topPad = toy.isBox ? pt.r * 0.48 : pt.r * 0.34;
+              if (hdist < pt.r * radMul && curPinchY <= pt.wy + topPad && curPinchY >= pt.wy - 0.22) {
+                hitPart = true;
+                hitToy = toy;
+                hitPt = pt;
+                break;
+              }
+            }
+          }
+          if (hitPart && hitToy && hitPt) {
+            const targetClawY = Math.max(state.targetDropY, hitPt.wy + (hitToy.isBox ? 0.62 : 0.56));
+            if (state.clawY < targetClawY) state.clawY = targetClawY;
+            const ox = curPinchX - hitPt.wx;
+            const oz = curPinchZ - hitPt.wz;
+            const od = Math.hypot(ox, oz);
+            if (od > 0.025) {
+              state.headTiltVZ -= (ox / od) * (hitToy.isBox ? 1.35 : 0.85);
+              state.headTiltVX += (oz / od) * (hitToy.isBox ? 1.35 : 0.85);
+            }
+            state.springCompress = Math.max(state.springCompress || 0, hitToy.isBox ? 0.72 : 0.48);
+            state.swingVX *= 0.38;
+            state.swingVZ *= 0.38;
+            wakeToy(hitToy, 0.35);
+            if (hitToy.isBox) {
+              hitToy.vtiltZ -= (ox || 0) * 1.6;
+              hitToy.vtiltX += (oz || 0) * 1.6;
+            }
+          }
+          // Solid acrylic chute divider wall top-rim check (right wall x = CHUTE_X + CHUTE_SIZE/2, back wall z = CHUTE_Z - CHUTE_SIZE/2)
+          const wRightX = CHUTE_X + CHUTE_SIZE / 2;
+          const wBackZ = CHUTE_Z - CHUTE_SIZE / 2;
+          const wMinX = CHUTE_X - CHUTE_SIZE / 2;
+          const wMaxZ = CHUTE_Z + CHUTE_SIZE / 2;
+          const inChuteCenter = (state.clawX < wRightX - 0.12 && state.clawZ > wBackZ + 0.12);
+          const onRightRim = !inChuteCenter && (curPinchZ >= wBackZ - 0.06 && curPinchZ <= wMaxZ + 0.06 && Math.abs(curPinchX - wRightX) < 0.075 && Math.abs(state.clawX - wRightX) < 0.12);
+          const onBackRim = !inChuteCenter && (curPinchX >= wMinX - 0.06 && curPinchX <= wRightX + 0.06 && Math.abs(curPinchZ - wBackZ) < 0.075 && Math.abs(state.clawZ - wBackZ) < 0.12);
+          let hitRim = false;
+          if ((onRightRim || onBackRim) && curPinchY <= CHUTE_WALL_H + 0.06 && curPinchY >= CHUTE_WALL_H - 0.16) {
+            hitRim = true;
+            const minClawY = CHUTE_WALL_H + 0.68;
+            if (state.clawY < minClawY) state.clawY = minClawY;
+            state.swingVX *= 0.3;
+            state.swingVZ *= 0.3;
+            state.headTiltVX *= 0.3;
+            state.headTiltVZ *= 0.3;
+          }
+
+          if (hitPart || hitRim || state.clawY <= state.targetDropY) {
+            if (!hitRim && state.clawY < state.targetDropY) state.clawY = state.targetDropY;
+            state.phase = "CLAMPING";
+            state.phaseTimer = 0.56;
+            audio.clamp();
+            if (hitRim && !hitPart) {
+              showToast("夹爪顶到出货口亚克力隔板啦！");
+            }
+            evaluateGrab();
+            updateHUD();
+          }
+        } else if (state.phase === "CLAMPING") {
+          const closeEase = 0.8 + 1.4 * Math.sin(Math.min(1, 1 - state.clawOpen) * Math.PI);
+          state.clawOpen = Math.max(0.08, state.clawOpen - 1.65 * closeEase * dt);
+          // Realistic claw leaning left/right/front/back when pressing empty onto the floor deck!
+          if (state.emptyFloorHit) {
+            const tipLerp = Math.min(1, dt * 11);
+            state.headTiltX += (state.floorTipX - state.headTiltX) * tipLerp;
+            state.headTiltZ += (state.floorTipZ - state.headTiltZ) * tipLerp;
+            state.headTiltVX *= 0.6;
+            state.headTiltVZ *= 0.6;
+            state.swingX += (state.floorTipZ * -0.18 - state.swingX) * Math.min(1, dt * 6);
+            state.swingZ += (state.floorTipX * 0.18 - state.swingZ) * Math.min(1, dt * 6);
+          }
+          state.phaseTimer -= dt;
+          if (state.phaseTimer <= 0) {
+            if (state.emptyFloorHit) {
+              // Slight recoil swing as cable pulls taut off the floor!
+              state.headTiltVX -= state.floorTipX * 2.2;
+              state.headTiltVZ -= state.floorTipZ * 2.2;
+              state.emptyFloorHit = false;
+            }
+            state.phase = "ASCENDING";
+            updateHUD();
+          }
+        } else if (state.phase === "ASCENDING") {
+          const liftSpeed = state.grabbedToy ? Math.max(0.26, 0.62 - state.grabbedToy.mass * 0.16 - state.grabStrain * 0.12) : 0.62;
+          if (state.grabbedToy) state.springCompress = Math.max(state.springCompress || 0, Math.min(0.85, state.grabbedToy.mass * 0.38));
+          state.clawY += liftSpeed * dt;
+
+          if (state.grabbedToy && state.grabStrain > 0.32 && ts - state.lastStrainAt > 240) {
+            audio.strain();
+            state.lastStrainAt = ts;
+            state.swingVX += (Math.random() - 0.5) * state.grabStrain * 2.2;
+            state.swingVZ += (Math.random() - 0.5) * state.grabStrain * 2.2;
+          }
+          if (state.grabbedToy && state.willSlip && state.clawY >= state.slipY) {
+            const s = state.grabbedToy;
+            s.state = "PILE";
+            wakeToy(s, 0.85);
+            s.vy = 0.65;
+            s.vx = (Math.random() - 0.5) * 1.15;
+            s.vz = (Math.random() - 0.5) * 1.15;
+            s.vtiltX = (Math.random() - 0.5) * 2.6;
+            s.vtiltZ = (Math.random() - 0.5) * 2.6;
+            state.grabbedToy = null;
+            state.willSlip = false;
+            state.grabStrain = 0;
+            audio.slip();
+            showToast(`哎呀！「${s.name}」掉回去啦！`);
+          }
+          if (state.clawY >= 2.15) {
+            state.clawY = 2.15;
+            if (state.grabbedToy) state.phase = "RETURNING";
+            else { state.clawOpen = 0.82; state.phase = "IDLE"; }
+            updateHUD();
+          }
+        } else if (state.phase === "RETURNING") {
+          const rx = CHUTE_X - state.clawX, rz = CHUTE_Z - state.clawZ;
+          const d = Math.hypot(rx, rz);
+          if (d > 0.04) {
+            const step = Math.min(d, 1.52 * dt);
+            state.clawX += (rx / d) * step; state.clawZ += (rz / d) * step;
+          } else {
+            state.clawX = CHUTE_X; state.clawZ = CHUTE_Z;
+            state.phase = "OPENING"; state.phaseTimer = 0.52;
+            updateHUD();
+          }
+        } else if (state.phase === "OPENING") {
+          state.clawOpen = Math.min(1.0, state.clawOpen + 2.8 * dt);
+          if (state.grabbedToy) {
+            const w = state.grabbedToy;
+            w.state = "CHUTE_DROP"; w.vy = -0.35;
+            state.grabbedToy = null;
+          }
+          state.phaseTimer -= dt;
+          if (state.phaseTimer <= 0) { state.phase = "CELEBRATE"; updateHUD(); }
+        } else if (state.phase === "HOME_RETURN") {
+          // Realistically glide back along overhead gantry rails to center home (0.35, 0.05)
+          const hx = 0.35 - state.clawX, hz = 0.05 - state.clawZ;
+          const hd = Math.hypot(hx, hz);
+          if (hd > 0.04) {
+            const step = Math.min(hd, 1.75 * dt);
+            state.clawX += (hx / hd) * step;
+            state.clawZ += (hz / hd) * step;
+            if (ts - state.lastTickAt > 140) { audio.tick(); state.lastTickAt = ts; }
+            state.swingVX += (-Math.sign(hx) * 0.4) * dt;
+            state.swingVZ += (-Math.sign(hz) * 0.4) * dt;
+          } else {
+            state.clawX = 0.35; state.clawZ = 0.05;
+            state.clawOpen = 0.82;
+            state.phase = "IDLE";
+            updateHUD();
+          }
+        }
+
+        bridgeGroup.position.z = state.clawZ;
+        carriage.position.set(state.clawX, RAIL_Y, state.clawZ);
+
+        // Mathematically weld cable from carriage pulley bottom (RAIL_Y - 0.11) to top of claw collar (local y = +0.12)
+        const jitterX = (state.phase === "ASCENDING" && state.grabStrain > 0.35) ? (Math.random() - 0.5) * 0.012 * state.grabStrain : 0;
+        _topAnchor.set(state.clawX, RAIL_Y - 0.11, state.clawZ);
+        const sinX = Math.sin(state.swingX);
+        const sinZ = Math.sin(state.swingZ);
+        const cosY = -Math.sqrt(Math.max(0.2, 1 - sinX * sinX - sinZ * sinZ));
+        _pendDir.set(sinX, cosY, sinZ).normalize();
+        const cableLen = Math.max(0.32, (RAIL_Y - 0.11) - (state.clawY + 0.12));
+        _collarPos.copy(_topAnchor).addScaledVector(_pendDir, cableLen);
+        _collarPos.x += jitterX;
+
+        // Cable connects _topAnchor -> _collarPos with exact length & orientation (ZERO gap ever!)
+        _cableUp.copy(_topAnchor).sub(_collarPos).normalize();
+        cableMesh.scale.set(1, _topAnchor.distanceTo(_collarPos), 1);
+        cableMesh.position.copy(_topAnchor).add(_collarPos).multiplyScalar(0.5);
+        cableMesh.quaternion.setFromUnitVectors(_upVec, _cableUp);
+
+        // Red-accented swivel U-hook sits RIGHT at the joint between cable end and claw head collar!
+        swivelGroup.position.copy(_collarPos);
+        swivelGroup.rotation.set(state.headTiltX * 0.75, Math.PI / 6, state.headTiltZ * 0.75);
+
+        // Claw head hinges freely around that swivel hook (NOT welded!)
+        clawPivot.rotation.set(state.headTiltX, 0, state.headTiltZ);
+        _clawHeadUp.set(0, 1, 0).applyEuler(clawPivot.rotation);
+        clawPivot.position.copy(_collarPos).addScaledVector(_clawHeadUp, -0.13);
+
+        // Solid physical collision: NEVER let the claw tips penetrate the acrylic chute walls or outer glass!
+        {
+          clawPivot.updateMatrixWorld();
+          const tipLocalY = -0.56;
+          const tipWorld = _pinchWorld.set(0, tipLocalY, 0).applyMatrix4(clawPivot.matrixWorld);
+          const clawR = state.clawOpen > 0.45 ? 0.22 : 0.15;
+          const wRightX = CHUTE_X + CHUTE_SIZE / 2;
+          const wBackZ = CHUTE_Z - CHUTE_SIZE / 2;
+          const wMinX = CHUTE_X - CHUTE_SIZE / 2;
+          const wMaxZ = CHUTE_Z + CHUTE_SIZE / 2;
+          const wallHalf = 0.035;
+          const belowRim = tipWorld.y < CHUTE_WALL_H + 0.04;
+
+          let corrX = 0, corrZ = 0;
+
+          if (belowRim) {
+            // Right acrylic divider wall (parallel to Z axis at x = wRightX)
+            // Use the stable overhead carriage coordinate (state.clawX) to choose push side so it NEVER flips back & forth!
+            if (tipWorld.z > wBackZ - clawR * 0.45 && tipWorld.z < wMaxZ + clawR * 0.45) {
+              const sideX = state.clawX >= wRightX ? 1 : -1;
+              const minClearX = wRightX + sideX * (wallHalf + clawR);
+              if (sideX > 0 ? tipWorld.x < minClearX : tipWorld.x > minClearX) {
+                corrX = minClearX - tipWorld.x;
+                if (state.swingVX * sideX < 0) state.swingVX = 0;
+                state.swingX *= 0.82;
+                state.headTiltVZ *= 0.5;
+                state.headTiltZ *= 0.85;
+              }
+            }
+            // Back acrylic divider wall (parallel to X axis at z = wBackZ)
+            if (tipWorld.x > wMinX - clawR * 0.45 && tipWorld.x < wRightX + clawR * 0.45) {
+              const sideZ = state.clawZ >= wBackZ ? 1 : -1;
+              const minClearZ = wBackZ + sideZ * (wallHalf + clawR);
+              if (sideZ > 0 ? tipWorld.z < minClearZ : tipWorld.z > minClearZ) {
+                corrZ = minClearZ - tipWorld.z;
+                if (state.swingVZ * sideZ < 0) state.swingVZ = 0;
+                state.swingZ *= 0.82;
+                state.headTiltVX *= 0.5;
+                state.headTiltX *= 0.85;
+              }
+            }
+          }
+
+          // Outer cabinet glass walls (clamp cleanly without bouncing back & forth!)
+          const maxGX = BOX_W / 2 - clawR - 0.04;
+          const maxGZ = BOX_D / 2 - clawR - 0.04;
+          if (tipWorld.x + corrX > maxGX) { corrX = maxGX - tipWorld.x; if (state.swingVX > 0) state.swingVX = 0; state.swingX *= 0.88; }
+          if (tipWorld.x + corrX < -maxGX) { corrX = -maxGX - tipWorld.x; if (state.swingVX < 0) state.swingVX = 0; state.swingX *= 0.88; }
+          if (tipWorld.z + corrZ > maxGZ) { corrZ = maxGZ - tipWorld.z; if (state.swingVZ > 0) state.swingVZ = 0; state.swingZ *= 0.88; }
+          if (tipWorld.z + corrZ < -maxGZ) { corrZ = -maxGZ - tipWorld.z; if (state.swingVZ < 0) state.swingVZ = 0; state.swingZ *= 0.88; }
+
+          if (corrX !== 0 || corrZ !== 0) {
+            clawPivot.position.x += corrX;
+            clawPivot.position.z += corrZ;
+          }
+          // Hard world-space floor anti-penetration clamp (ZERO claw steel/rubber ever sinks below y = 0.012!)
+          clawPivot.updateMatrixWorld(true);
+          if (!state._clawFloorBox) state._clawFloorBox = new THREE.Box3();
+          state._clawFloorBox.setFromObject(clawPivot);
+          const minClawWorldY = state._clawFloorBox.min.y;
+          let corrY = 0;
+          if (minClawWorldY < 0.012) {
+            corrY = 0.012 - minClawWorldY;
+            clawPivot.position.y += corrY;
+          }
+          if (corrX !== 0 || corrZ !== 0 || corrY !== 0) {
+            // Re-seat swivel ring & cable onto lifted/clamped claw head so everything stays 100% attached!
+            _clawHeadUp.set(0, 1, 0).applyEuler(clawPivot.rotation);
+            _collarPos.copy(clawPivot.position).addScaledVector(_clawHeadUp, 0.13);
+            swivelGroup.position.copy(_collarPos);
+            _cableUp.copy(_topAnchor).sub(_collarPos).normalize();
+            cableMesh.scale.set(1, _topAnchor.distanceTo(_collarPos), 1);
+            cableMesh.position.copy(_topAnchor).add(_collarPos).multiplyScalar(0.5);
+            cableMesh.quaternion.setFromUnitVectors(_upVec, _cableUp);
+          }
+        }
+
+        // Update coiled black spiral power cord smoothly (skip redundant rebuilds when stationary)
+        if (!state._coilTick || ts - state._coilTick > 36) {
+          state._coilTick = ts;
+          const coilTop = _tmpPartVec.set(state.clawX - 0.16, RAIL_Y - 0.14, state.clawZ);
+          if (!state._coilBotVec) state._coilBotVec = new THREE.Vector3();
+          const coilBot = state._coilBotVec.set(-0.15, -0.06, 0).applyEuler(clawPivot.rotation).add(clawPivot.position);
+          const moved = !state._lastCoilBot || state._lastCoilBot.distanceToSquared(coilBot) > 0.0004 || state._lastCoilTop.distanceToSquared(coilTop) > 0.0004;
+          if (moved) {
+            if (!state._lastCoilBot) { state._lastCoilBot = new THREE.Vector3(); state._lastCoilTop = new THREE.Vector3(); }
+            state._lastCoilBot.copy(coilBot);
+            state._lastCoilTop.copy(coilTop);
+            updateCoilCord(coilTop, coilBot);
+          }
+        }
+
+        const openRot = -0.02 + state.clawOpen * 0.68;
+        prongs.forEach(p => { p.rotation.z = openRot; });
+        // Real upper helical shock-absorber spring compression & rebound!
+        state.springCompress = (state.springCompress || 0) * Math.max(0, 1 - dt * 5.2);
+        const sScaleY = Math.max(0.56, 1.0 - state.springCompress * 0.40);
+        springGroup.scale.set(1 + (1 - sScaleY) * 0.12, sScaleY, 1 + (1 - sScaleY) * 0.12);
+
+        // Update TRUE 3D sculpted toys (NO billboarding — genuine 360° orientation!)
+        state.toys.forEach(t => {
+          if (t.state === "REMOVED") return;
+          if (t.state === "HELD") {
+            // Silky-smooth cubic ease-out pull-in: position & 3D rotation only animate when ACTUALLY grabbed!
+            t.grabBlend = Math.min(1, (t.grabBlend !== undefined ? t.grabBlend : 1) + dt * 2.6);
+            const ease = 1 - Math.pow(1 - t.grabBlend, 3);
+
+            // Anchor the EXACT pinched part at the rubber claw tips
+            let hangDist = 0.50;
+            if (t.grabPart === "头部+身体") hangDist = 0.52;
+            else if (t.grabPart === "身体+手部") hangDist = 0.54;
+            else if (t.grabPart === "头部") hangDist = 0.66;
+            else if (t.grabPart === "脚部") hangDist = 0.68; // feet inside claw, head hangs BELOW!
+            else if (t.grabPart === "手部") hangDist = 0.56;
+            else if (t.grabPart.includes("盒角")) hangDist = 0.60;
+            else if (t.grabPart.includes("盒边")) hangDist = 0.55;
+
+            const heldPw = getPinchWorld();
+            const targetX = heldPw.x + (t.grabOX || 0) * 0.52;
+            const targetY = heldPw.y - (hangDist - 0.48);
+            const targetZ = heldPw.z + (t.grabOZ || 0) * 0.52;
+
+            if (t.grabBlend < 1) {
+              t.x = t.grabStartX + (targetX - t.grabStartX) * ease;
+              t.y = t.grabStartY + (targetY - t.grabStartY) * ease;
+              t.z = t.grabStartZ + (targetZ - t.grabStartZ) * ease;
+              t.tiltX = (t.grabStartTiltX !== undefined ? t.grabStartTiltX : t.tiltX) + (t.baseTiltX - (t.grabStartTiltX !== undefined ? t.grabStartTiltX : t.tiltX)) * ease;
+              t.tiltZ = (t.grabStartTiltZ !== undefined ? t.grabStartTiltZ : t.tiltZ) + (t.baseTiltZ - (t.grabStartTiltZ !== undefined ? t.grabStartTiltZ : t.tiltZ)) * ease;
+              t.dangleVX = 0;
+              t.dangleVZ = 0;
+            } else {
+              // Follow claw smoothly (zero snap or teleport!)
+              const follow = Math.min(1, dt * 15);
+              t.x += (targetX - t.x) * follow;
+              t.y += (targetY - t.y) * follow;
+              t.z += (targetZ - t.z) * follow;
+              // Damped pendulum dangling torque (smooth & solid for boxes, lively yet controlled for plush)
+              const dStiff = t.gripStiff || (t.isBox ? 14 : 10);
+              const dDamp = t.gripDamp || (t.isBox ? 6.8 : 5.6);
+              const swayMul = t.gripSwayMul || 1.0;
+              t.dangleVX += (-(t.tiltX - t.baseTiltX) * dStiff - t.dangleVX * dDamp + state.swingVZ * 1.25 * swayMul) * dt;
+              t.dangleVZ += (-(t.tiltZ - t.baseTiltZ) * dStiff - t.dangleVZ * dDamp - state.swingVX * 1.25 * swayMul) * dt;
+              t.tiltX += t.dangleVX * dt;
+              t.tiltZ += t.dangleVZ * dt;
+            }
+            // Hard anti-penetration for HELD prizes against floor, outer glass & inner chute divider walls!
+            const halfHHeld = toyHalfH(t);
+            const effRX = Math.max(t.radius + 0.06, t.radius + Math.abs(Math.sin(t.tiltZ || 0)) * t.height * 0.34);
+            const effRZ = Math.max(t.radius + 0.06, t.radius + Math.abs(Math.sin(t.tiltX || 0)) * t.height * 0.34);
+            const effBottom = Math.max(halfHHeld, t.height * 0.44);
+
+            // 1. Floor deck clamp (prevents upside-down/low-grabbed dolls from sinking into the floor)
+            if (t.y < effBottom + 0.015) {
+              t.y = effBottom + 0.015;
+            }
+
+            // 2. Outer cabinet glass walls clamp
+            const minGX = -BOX_W / 2 + effRX + 0.04;
+            const maxGX =  BOX_W / 2 - effRX - 0.04;
+            const minGZ = -BOX_D / 2 + effRZ + 0.04;
+            const maxGZ =  BOX_D / 2 - effRZ - 0.04;
+            if (t.x < minGX) { t.x = minGX; t.dangleVZ = Math.min(t.dangleVZ, -0.15); }
+            if (t.x > maxGX) { t.x = maxGX; t.dangleVZ = Math.max(t.dangleVZ,  0.15); }
+            if (t.z < minGZ) { t.z = minGZ; t.dangleVX = Math.max(t.dangleVX,  0.15); }
+            if (t.z > maxGZ) { t.z = maxGZ; t.dangleVX = Math.min(t.dangleVX, -0.15); }
+
+            // 3. Inner acrylic chute divider walls (stable overhead side prevents flipping THROUGH the board!)
+            const wrX = CHUTE_X + CHUTE_SIZE / 2;
+            const wbZ = CHUTE_Z - CHUTE_SIZE / 2;
+            const wmX = CHUTE_X - CHUTE_SIZE / 2;
+            const wmZ = CHUTE_Z + CHUTE_SIZE / 2;
+            const wallPad = 0.04;
+            const belowDivider = (t.y - effBottom) < CHUTE_WALL_H + 0.04;
+            if (belowDivider) {
+              const sideX = state.clawX >= wrX ? 1 : -1;
+              const sideZ = state.clawZ >= wbZ ? 1 : -1;
+              const nearRightZ = t.z > wbZ - effRZ * 0.65 && t.z < wmZ + effRZ * 0.65;
+              const nearBackX  = t.x > wmX - effRX * 0.65 && t.x < wrX + effRX * 0.65;
+              if (nearRightZ && (sideX > 0 ? t.x < wrX + wallPad + effRX : t.x > wrX - wallPad - effRX)) {
+                t.x = wrX + sideX * (wallPad + effRX);
+                t.dangleVZ -= sideX * 0.35;
+                if (state.swingVX * sideX < 0) state.swingVX *= 0.25;
+              }
+              if (nearBackX && (sideZ > 0 ? t.z < wbZ + wallPad + effRZ : t.z > wbZ - wallPad - effRZ)) {
+                t.z = wbZ + sideZ * (wallPad + effRZ);
+                t.dangleVX += sideZ * 0.35;
+                if (state.swingVZ * sideZ < 0) state.swingVZ *= 0.25;
+              }
+            }
+            t.squash += (1.0 - t.squash) * 0.25;
+            t.squashVel = 0;
+          } else if (t.state === "CHUTE_DROP") {
+            t.vy -= 7.8 * dt; t.y += t.vy * dt; t.tiltX += 3.8 * dt; t.tiltZ += 2.1 * dt; t.yaw += 1.4 * dt;
+            if (t.y < -0.65) {
+              t.state = "REMOVED";
+              t.group.visible = false; t.shadowMesh.visible = false;
+              const entry = recordDrawnNumber(t);
+              state.lastCaught = entry;
+              persistState();
+              audio.gachaOpen();
+              openWinModal(entry);
+              updateHUD();
+              return;
+            }
+          }
+
+          t.group.position.set(t.x, t.y, t.z);
+          // Genuine world-space 3D rotation so orbiting shows left, right, back, front, top & bottom!
+          t.group.rotation.set(t.tiltX, t.yaw, t.tiltZ);
+
+          let sxz = 1.0;
+          if (t.isBox) {
+            t.group.scale.set(1, 1, 1);
+          } else {
+            const sy = Math.max(0.94, Math.min(1.0, t.squash));
+            sxz = 1 + (1 - sy) * 0.35;
+            t.group.scale.set(sxz, sy, sxz);
+          }
+
+          t.shadowMesh.position.set(t.x, 0.015, t.z);
+          const sFactor = Math.max(0.35, 1 - Math.max(0, t.y - t.height * 0.48) * 0.28);
+          t.shadowMesh.scale.set(t.radius * 2.1 * sFactor * sxz, 1, t.radius * 1.9 * sFactor * sxz);
+        });
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+
+      function handleResize() {
+        const w = threeContainer.clientWidth || 560;
+        const h = threeContainer.clientHeight || 415;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+      }
+      window.addEventListener("resize", handleResize);
+
+      window.onload = () => {
+        handleResize();
+        updateZoomUI();
+        applyMachineStyle(state.machineStyle || "pink", false);
+        spawnToyPile(false);
+        updateHUD();
+        requestAnimationFrame(animate);
+      };
+    })();
+
+  </script>
+</body>
+</html>
